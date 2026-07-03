@@ -1,36 +1,68 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Event Ticketing Frontend
 
-## Getting Started
+이벤트 조회, 좌석 선점, 예약 및 Toss 결제 흐름을 제공하는 Next.js 프런트엔드입니다.
 
-First, run the development server:
+## 기술 스택
+
+- Next.js App Router, React, TypeScript
+- Tailwind CSS
+- TanStack Query
+- Zustand
+- React Hook Form, Zod
+- Toss Payments SDK v2
+- Vitest, React Testing Library, MSW
+- Playwright
+
+## 개발 환경
+
+Node.js 24 LTS를 기준으로 사용합니다.
+
+```bash
+nvm use
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+브라우저에서 `http://localhost:3001`을 엽니다. 백엔드 기본 주소는
+`http://localhost:8080/api`입니다.
+
+현재 구현된 주요 화면:
+
+- `/events` — 이벤트 목록, 제목 검색, 페이징
+- `/events/1` — 이벤트 상세, 회차 선택, 좌표 기반 SVG 좌석맵
+- `/login`, `/signup` — 인증 진입 화면
+
+백엔드 없이 화면을 확인하려면 `.env.local`에서 목업을 켭니다.
+
+```env
+NEXT_PUBLIC_API_MOCKING=enabled
+```
+
+실제 백엔드를 사용할 때는 아래처럼 둡니다.
+
+```env
+NEXT_PUBLIC_API_MOCKING=disabled
+```
+
+## 명령어
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run lint
+npm run typecheck
+npm test
+npm run test:e2e
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## VS Code
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+VS Code에서 프로젝트 루트 폴더를 엽니다.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+권장 확장:
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- ESLint
+- Prettier - Code formatter
+- Tailwind CSS IntelliSense
+- Playwright Test for VSCode

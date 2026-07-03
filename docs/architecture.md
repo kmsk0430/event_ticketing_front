@@ -1,0 +1,254 @@
+# Frontend Architecture — App Router 구조 & 공용 API 클라이언트
+
+이 문서는 폴더 구조와 공용 API 클라이언트(특히 인증/401 재발급) 설계를 정리한다. 화면/스택 결정은 `docs/ui-design.md` 참고.
+
+> ⚠️ **Next 16 주의**: 루트 `AGENTS.md`에 "이 Next는 기존과 다를 수 있다 — 코드 작성 전 `node_modules/next/dist/docs/` 확인" 경고가 있다. 아래 코드는 **설계 스케치**이며, 라우팅/`params`/route handler/middleware 등 버전 민감 부분은 번들 문서로 확정한 뒤 구현한다.
+
+## 1. 설계 원칙
+
+- **얇은 라우트, 두꺼운 기능 모듈**: `app/`은 라우팅·레이아웃만. 실제 로직은 `features/`.
+- **기존 컨벤션 계승**: `shared/`(공용), `stores/`(Zustand), `providers/`(Context)를 그대로 쓰고 `features/`를 추가.
+- **서버/클라 경계**: 공개 데이터(이벤트/회차/좌석 조회)는 `apiClient` + TanStack Query로 조회한다. 인증 데이터(예약/결제/내정보)는 클라이언트 + `authedClient`로 처리한다. (이유: access token이 응답 body라 서버 컴포넌트가 토큰을 못 봄 → `ui-design.md` 8장)
+- **상태 분리**: 서버 상태=TanStack Query, 클라 상태=Zustand. 서버 데이터를 Zustand에 복제하지 않는다.
+
+## 2. 폴더 구조
+
+```
+src/
+  app/                              # App Router — 라우팅/레이아웃만 (얇게)
+    layout.tsx                      # 루트 레이아웃 + <Providers>
+    providers.tsx                   # QueryClient + 전역 Provider 조합 (기존)
+    globals.css
+    page.tsx                        # 홈(랜딩 또는 /events 리다이렉트)
+    login/page.tsx
+    signup/page.tsx
+    (public)/                       # 라우트 그룹 — 비인증 공개(서버 컴포넌트 가능)
+      events/
+        page.tsx                    # 이벤트 목록
+        [eventId]/
+          page.tsx                  # Next params 처리 후 클라이언트 상세 진입
+          event-detail-client.tsx   # 이벤트 상세 + 회차 선택 + 좌석맵
+    (protected)/                    # 라우트 그룹 — 인증 필요(클라이언트 가드)
+      checkout/[reservationId]/page.tsx
+      me/
+        reservations/page.tsx
+        payments/page.tsx
+    payments/toss/
+      success/page.tsx              # Toss 콜백 → confirm 호출
+      fail/page.tsx
+
+  features/                         # 도메인 슬라이스 (api + 훅 + 컴포넌트 + 타입)
+    auth/      { api.ts, use-auth.ts, auth-guard.tsx, types.ts }
+    events/    { api.ts, queries.ts, components/, types.ts }
+    reservations/ { api.ts, queries.ts, components/, types.ts }
+    payments/  { api.ts, queries.ts, components/, types.ts }
+    seats/     { api.ts, queries.ts, components/seat-map.tsx, types.ts }
+
+  shared/
+    api/
+      api-client.ts                 # 저수준 fetch (기존)
+      authed-client.ts              # 인증 + 401 재발급 래퍼 (신규)
+      query-keys.ts                 # 쿼리키 팩토리 (신규)
+      types.ts                      # ApiResponse, PageResponse (기존)
+    ui/                             # Button/Badge/Field 등 공용 UI 프리미티브
+    lib/                            # 포맷터/유틸(금액, 날짜, 남은시간)
+
+  stores/                           # 전역 Zustand
+    seat-selection-store.ts         # (기존) 선택 좌석
+    auth-store.ts                   # (신규) accessToken(메모리) + user
+  providers/                        # Context Provider (기존)
+    seat-selection-provider.tsx
+```
+
+도메인 타입은 `features/*/types.ts`에 두고, API 응답 래퍼(`ApiResponse`/`PageResponse`)는 `shared/api/types.ts` 공용. (백엔드 REST Docs 기준으로 수동 작성)
+
+## 3. 인증 모델
+
+- **access token**: 로그인/재발급 응답 body. **메모리(zustand `auth-store`)에만** 보관. localStorage 금지(XSS). 새로고침 시 사라지면 reissue로 복구.
+- **refresh token**: HttpOnly 쿠키(`/api/auth` 경로). JS가 못 읽음. `fetch(credentials:'include')`로 자동 전송 → 이미 `api-client`에 적용됨.
+- **앱 부팅 시**: access token이 없으면 `POST /auth/reissue`(쿠키 기반) 1회 시도 → 성공하면 로그인 유지, 실패하면 비로그인.
+- **라우트 가드**: 미들웨어로 HttpOnly 쿠키(다른 경로)를 못 읽으므로 **클라이언트 가드**(`<AuthGuard>`)로 처리. `(protected)` 그룹 레이아웃에서 토큰 없음+reissue 실패면 `/login`으로.
+
+### auth-store (스케치)
+
+> seat-selection은 vanilla+provider(스케줄별 UI 상태)지만, auth는 **앱 전역·클라 전용**이라 모듈 싱글톤 store로 둔다. 그래야 React 밖(api 래퍼)에서도 `getState()`로 토큰을 읽고 갱신할 수 있다. 서버에서는 항상 null이라 SSR 누수 없음.
+
+```ts
+// src/stores/auth-store.ts
+import { create } from "zustand";
+
+type User = { memberId: number; loginId: string };
+type AuthState = {
+  accessToken: string | null;
+  user: User | null;
+  setAuth: (accessToken: string, user?: User) => void;
+  setAccessToken: (accessToken: string) => void;
+  clear: () => void;
+};
+
+export const useAuthStore = create<AuthState>((set) => ({
+  accessToken: null,
+  user: null,
+  setAuth: (accessToken, user) => set({ accessToken, user: user ?? null }),
+  setAccessToken: (accessToken) => set({ accessToken }),
+  clear: () => set({ accessToken: null, user: null }),
+}));
+```
+
+(`useAuthStore`는 React에서 훅으로, api 래퍼에서는 `useAuthStore.getState()`로 사용)
+
+## 4. 공용 API 클라이언트
+
+2계층으로 둔다.
+
+1. **`api-client.ts`(기존, 저수준)** — 순수 fetch. 토큰은 선택 인자. `credentials:'include'`. 실패 시 `ApiError(status, code, message)`. **서버·클라 공용**, 토큰 불필요한 공개 조회에 사용.
+2. **`authed-client.ts`(신규)** — 클라 전용. auth-store에서 토큰 주입 + **401 → reissue → 1회 재시도**. 인증이 필요한 모든 호출에 사용.
+
+### 401 재발급 흐름 (단일 비행 dedupe)
+
+```ts
+// src/shared/api/authed-client.ts
+import { apiClient, ApiError } from "./api-client";
+import { useAuthStore } from "@/stores/auth-store";
+import { reissue } from "@/features/auth/api";
+
+let refreshing: Promise<string> | null = null;
+
+// 동시에 여러 요청이 401이 나도 reissue는 한 번만 (스탬피드 방지)
+function refreshAccessToken(): Promise<string> {
+  refreshing ??= reissue()
+    .then((token) => {
+      useAuthStore.getState().setAccessToken(token);
+      return token;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+export async function authedClient<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const token = useAuthStore.getState().accessToken ?? undefined;
+  try {
+    return await apiClient<T>(path, { ...options, accessToken: token });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      try {
+        const fresh = await refreshAccessToken(); // 쿠키로 재발급
+        return await apiClient<T>(path, { ...options, accessToken: fresh }); // 1회만 재시도
+      } catch {
+        useAuthStore.getState().clear();
+        if (typeof window !== "undefined") window.location.href = "/login";
+        throw error;
+      }
+    }
+    throw error;
+  }
+}
+```
+
+```ts
+// src/features/auth/api.ts
+import { apiClient } from "@/shared/api/api-client";
+
+type AuthToken = {
+  grantType: string;
+  accessToken: string;
+  accessTokenExpiresIn: number;
+};
+
+export const login = (body: { loginId: string; password: string }) =>
+  apiClient<AuthToken>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+
+// reissue는 HttpOnly 쿠키만 사용 → 저수준 client(토큰 없이) 호출
+export const reissue = () =>
+  apiClient<AuthToken>("/auth/reissue", { method: "POST" }).then(
+    (t) => t.accessToken,
+  );
+
+export const logout = (accessToken: string) =>
+  apiClient<void>("/auth/logout", { method: "POST", accessToken });
+```
+
+**주의**: `reissue`/`login`은 저수준 `apiClient`로 호출(인증 래퍼 X) → 401 무한 루프 방지. 재시도는 정확히 1회.
+
+### 쿼리/뮤테이션 패턴
+
+```ts
+// src/shared/api/query-keys.ts
+export const queryKeys = {
+  events: (params?: object) => ["events", params ?? {}] as const,
+  event: (id: number) => ["events", id] as const,
+  schedules: (eventId: number) => ["events", eventId, "schedules"] as const,
+  schedule: (scheduleId: number) => ["schedules", scheduleId] as const,
+  seats: (scheduleId: number) => ["schedules", scheduleId, "seats"] as const,
+  myReservations: () => ["reservations", "me"] as const,
+  myPayments: () => ["payments", "me"] as const,
+};
+
+// src/features/seats/queries.ts
+import { useQuery } from "@tanstack/react-query";
+import { queryKeys } from "@/shared/api/query-keys";
+import { getSeats } from "./api";
+
+export const useSeats = (scheduleId: number | null) =>
+  useQuery({
+    queryKey: scheduleId == null ? ["seats", "idle"] : queryKeys.seats(scheduleId),
+    queryFn: () => getSeats(scheduleId as number),
+    enabled: scheduleId != null,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true, // 좌석 상태 최신성
+  });
+```
+
+- **공개 조회**(이벤트/회차/좌석)는 `apiClient`(토큰 불필요), **인증 호출**(예약/결제/내정보)은 `authedClient`.
+- 좌석/선점 같은 동시성 화면은 `refetchOnWindowFocus:true` + 짧은 폴링 + 409(선점 실패) 처리.
+- 선점/결제는 `useMutation` + 성공 시 관련 쿼리 `invalidateQueries`.
+
+## 5. Toss 결제 흐름 (라우트 연계)
+
+```
+좌석 선점(POST /reservations/hold)
+  → 결제 준비(POST /payments/toss/ready) → clientKey/orderId/amount
+  → Toss SDK 결제창
+  → 성공 시 successUrl(/payments/toss/success?paymentKey&orderId&amount)
+  → success 페이지(클라)에서 POST /payments/toss/confirm
+  → 성공 → /me/reservations
+```
+
+- 로컬 FE 기본 포트 기준 `successUrl=http://localhost:3001/payments/toss/success`, `failUrl=.../fail` → 두 라우트 필요.
+- success 페이지는 `searchParams`(Next 16에서 비동기일 수 있음 — 번들 문서 확인) 읽어 confirm 호출.
+
+## 6. 전역 에러 처리
+
+- `ApiError`를 단일 타입으로 surface. TanStack Query `QueryCache`/`MutationCache`의 `onError`에서:
+  - 401(재발급까지 실패) → 로그인 이동(위 래퍼가 1차 처리)
+  - 409 → 토스트 + 관련 쿼리 invalidate(최신화)
+  - 그 외 → `message` 토스트
+- 화면 표시는 `ui-design.md` 7장(상태별 처리)과 일치.
+
+## 7. 구현 순서 (다음 단계)
+
+```
+1. (완료) node_modules/next/dist/docs 에서 App Router/params 규칙 확인
+2. (완료) shared: authed-client.ts, query-keys.ts + auth-store.ts
+3. (완료) features/auth: api.ts, use-auth.ts(login/logout/부팅 reissue), auth-guard.tsx
+4. (완료) app: 공개 이벤트 라우트 + login/signup
+5. (완료) features/events·seats: 이벤트/회차/좌석 조회 + 좌석맵(SVG) 컴포넌트
+6. features/reservations·payments: 선점/결제/환불 + Toss success/fail 라우트
+7. MSW로 API 모킹 + Vitest/Playwright 테스트
+```
+
+## 8. 결정/주의 요약
+
+- access token 메모리 보관 + 부팅 reissue, refresh는 HttpOnly 쿠키 신뢰.
+- 401 재발급은 단일 비행 + 1회 재시도, reissue/login은 저수준 client로(루프 방지).
+- 라우트 가드는 클라이언트(`<AuthGuard>` in `(protected)` layout).
+- 공개 조회=`apiClient`, 인증 호출=클라이언트+`authedClient`.
+- Next 16 버전 민감 API는 번들 문서 확인 후 확정.

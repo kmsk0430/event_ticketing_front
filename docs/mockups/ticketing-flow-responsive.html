@@ -1,0 +1,400 @@
+<title>Event Ticketing — 반응형 화면 시안</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#eef0f7; --panel:#ffffff; --ink:#1c2030; --muted:#6b7186; --line:#e5e7f0;
+    --indigo:#4f46e5; --indigo-soft:#eef0ff; --indigo-ink:#3730a3;
+    --emerald:#0f9d6b; --emerald-soft:#e6f7f0;
+    --amber:#b7791f; --amber-soft:#fdf3e2;
+    --rose:#e11d48; --rose-soft:#fde8ee;
+    --slate:#64748b; --slate-soft:#eef1f5;
+    --radius:16px; --shadow:0 1px 2px rgba(20,24,48,.06),0 8px 24px rgba(20,24,48,.07);
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+
+  .hero{padding:44px 0 24px}
+  .hero h1{font-size:30px;margin:0 0 8px;letter-spacing:-.4px}
+  .hero p{margin:0;color:var(--muted);max-width:760px}
+  .tag{display:inline-block;font-size:12px;font-weight:700;color:var(--indigo-ink);background:var(--indigo-soft);padding:4px 10px;border-radius:999px;margin-bottom:14px}
+  .note{margin-top:16px;font-size:13px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:12px;padding:12px 14px}
+  .note b{color:var(--ink)}
+  .hint{margin-top:10px;font-size:13px;color:var(--indigo-ink);background:var(--indigo-soft);border-radius:12px;padding:11px 14px;font-weight:600}
+
+  .flownav{position:sticky;top:0;z-index:30;background:rgba(238,240,247,.86);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);margin-top:18px}
+  .flownav .wrap{display:flex;gap:8px;overflow-x:auto;padding:12px 20px}
+  .flownav a{flex:0 0 auto;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;white-space:nowrap}
+  .flownav a:hover{color:var(--indigo);border-color:var(--indigo)}
+
+  .step{padding:40px 0;border-bottom:1px solid var(--line)}
+  .step-head{display:flex;align-items:baseline;gap:14px;margin-bottom:20px;flex-wrap:wrap}
+  .num{flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:var(--indigo);color:#fff;font-weight:700;display:grid;place-items:center;font-size:15px}
+  .step-head h2{font-size:21px;margin:0;letter-spacing:-.3px}
+  .step-head .desc{flex-basis:100%;color:var(--muted);font-size:14px;margin-left:48px}
+  .api{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--indigo-ink);background:var(--indigo-soft);padding:3px 9px;border-radius:7px;font-weight:600;max-width:100%;overflow-wrap:anywhere}
+
+  .screen{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .bar{display:flex;align-items:center;gap:7px;padding:11px 14px;border-bottom:1px solid var(--line);background:#fafbfe}
+  .dot{width:10px;height:10px;border-radius:50%}
+  .dot.r{background:#ff5f57}.dot.y{background:#febc2e}.dot.g{background:#28c840}
+  .url{margin-left:10px;font-size:12px;color:var(--muted);font-family:ui-monospace,monospace}
+  .body{padding:22px}
+  .cols{display:grid;gap:18px}
+  @media(min-width:760px){.cols.two{grid-template-columns:1fr 1fr}.cols.side{grid-template-columns:1.6fr 1fr}}
+
+  .appnav{display:flex;align-items:center;justify-content:space-between;margin:-22px -22px 20px;padding:14px 22px;border-bottom:1px solid var(--line);background:#fff}
+  .brand{font-weight:800;letter-spacing:-.3px}.brand .b2{color:var(--indigo)}
+  .appnav .right{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+  .avatar{width:28px;height:28px;border-radius:50%;background:var(--indigo-soft);color:var(--indigo-ink);display:grid;place-items:center;font-weight:700;font-size:12px}
+
+  h3.t{margin:0 0 4px;font-size:16px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 16px}
+  label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:14px 0 6px}
+  .input{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:#fff;color:var(--ink)}
+  .input.ph{color:#a8adbd}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;padding:12px 16px;font-size:14px;font-weight:700;cursor:default;font-family:inherit}
+  .btn.pri{background:var(--indigo);color:#fff;width:100%}
+  .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
+  .btn.rose{background:var(--rose);color:#fff}
+  .btn.block{width:100%}
+  .muted{color:var(--muted)}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .hr{height:1px;background:var(--line);margin:16px 0}
+
+  .badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:.2px}
+  .b-green{background:var(--emerald-soft);color:var(--emerald)}
+  .b-indigo{background:var(--indigo-soft);color:var(--indigo-ink)}
+  .b-amber{background:var(--amber-soft);color:var(--amber)}
+  .b-rose{background:var(--rose-soft);color:var(--rose)}
+  .b-slate{background:var(--slate-soft);color:var(--slate)}
+
+  .toolbar{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+  .search{flex:1;min-width:180px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:#a8adbd;font-size:14px;background:#fff}
+  .grid-ev{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  .ev{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+  .ev .poster{height:104px;background:linear-gradient(135deg,#6366f1,#8b5cf6);position:relative}
+  .ev .poster.alt{background:linear-gradient(135deg,#0ea5e9,#22c55e)}
+  .ev .poster.alt2{background:linear-gradient(135deg,#f43f5e,#f59e0b)}
+  .ev .poster span{position:absolute;left:12px;bottom:10px;color:#fff;font-weight:800;font-size:15px;text-shadow:0 1px 6px rgba(0,0,0,.25)}
+  .ev .meta{padding:12px 13px}
+  .ev .meta .ttl{font-weight:700;font-size:14px;margin-bottom:3px}
+  .ev .meta .vn{font-size:12px;color:var(--muted)}
+  .pager{display:flex;justify-content:center;gap:6px;margin-top:16px}
+  .pager span{width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--muted);background:#fff}
+  .pager span.on{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+
+  .sched{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:10px;background:#fff}
+  .sched.sel{border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-soft)}
+  .sched .when{font-weight:700;font-size:14px}
+  .sched .dur{font-size:12px;color:var(--muted)}
+
+  .stage{margin:4px auto 18px;max-width:320px;text-align:center;background:#0f1222;color:#cfd3e6;border-radius:10px;padding:7px;font-size:12px;letter-spacing:3px;font-weight:700}
+  .seatscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+  .seatmap{display:flex;flex-direction:column;gap:8px;align-items:center;width:max-content;min-width:100%;margin:0 auto}
+  .seatrow{display:flex;gap:8px;align-items:center}
+  .rowlbl{width:18px;font-size:11px;color:var(--muted);font-weight:700}
+  .seat{width:24px;height:24px;border-radius:6px;border:1px solid transparent;display:grid;place-items:center;font-size:9px;font-weight:700}
+  .seat.av{background:var(--emerald-soft);color:var(--emerald);border-color:#bfe9d6}
+  .seat.vip{background:#fbe8c8;color:#9a6a12;border-color:#f0d699}
+  .seat.hold{background:var(--amber-soft);color:var(--amber);border-color:#ecd6a6}
+  .seat.taken{background:#eceef3;color:#aab;border-color:#e2e5ee}
+  .seat.sel{background:var(--indigo);color:#fff;border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-soft);transform:translateY(-1px)}
+  .seatlegend{display:flex;gap:14px;flex-wrap:wrap;margin-top:16px;font-size:12px;color:var(--muted)}
+  .seatlegend i{width:13px;height:13px;border-radius:4px;display:inline-block;vertical-align:-2px;margin-right:5px}
+
+  .summary{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fafbff}
+  .summary .li{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:6px 0}
+  .summary .li span{flex:0 0 auto}
+  .summary .li b{font-weight:700;min-width:0;text-align:right;overflow-wrap:anywhere}
+  .timer{display:flex;align-items:center;gap:10px;background:var(--amber-soft);border:1px solid #ecd6a6;color:var(--amber);border-radius:12px;padding:11px 14px;font-size:13px;font-weight:700;margin-bottom:14px}
+  .timer .clock{font-size:18px;font-variant-numeric:tabular-nums}
+  .total{display:flex;justify-content:space-between;align-items:center;margin:12px 0;font-size:15px}
+  .total b{font-size:20px;color:var(--indigo-ink)}
+
+  .toss{border:2px dashed #cdd2e4;border-radius:14px;padding:26px;text-align:center;color:var(--muted);background:#fff}
+  .toss .logo{font-weight:800;color:#3182f6;font-size:18px;margin-bottom:6px}
+
+  .lrow{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;background:#fff;gap:12px}
+  .lrow .info{min-width:0}
+  .lrow .info .ttl{font-weight:700;font-size:14px;overflow-wrap:anywhere}
+  .lrow .info .meta{font-size:12px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+  .lrow .act{display:flex;gap:8px;align-items:center;flex:0 0 auto}
+  .mini{font-size:12.5px;font-weight:700;padding:7px 11px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+  .mini.rose{border-color:#f6c6d3;color:var(--rose);background:var(--rose-soft)}
+
+  .toasts{display:grid;gap:12px;grid-template-columns:1fr}
+  @media(min-width:760px){.toasts{grid-template-columns:repeat(3,1fr)}}
+  .toast{border:1px solid var(--line);border-left-width:4px;border-radius:12px;padding:13px 15px;background:#fff}
+  .toast.t400{border-left-color:var(--slate)}
+  .toast.t401{border-left-color:var(--amber)}
+  .toast.t409{border-left-color:var(--rose)}
+  .toast .code{font-family:ui-monospace,monospace;font-size:12px;font-weight:700}
+  .toast .msg{font-size:13px;margin:6px 0 4px;font-weight:600}
+  .toast .how{font-size:12px;color:var(--muted)}
+
+  .ref{display:grid;gap:18px}
+  @media(min-width:760px){.ref{grid-template-columns:repeat(3,1fr)}}
+  .ref h4{margin:0 0 10px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .ref .item{display:flex;gap:8px;align-items:center;margin-bottom:9px;font-size:12.5px;color:var(--muted)}
+
+  footer{padding:34px 0 60px;color:var(--muted);font-size:12.5px;text-align:center}
+  .pill{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:2px;font-size:12px}
+
+  /* ---------- 모바일 전환 (반응형) ---------- */
+  .mobile-tabbar{display:none}
+  @media(max-width:720px){
+    .wrap{padding:0 14px}
+    .hero{padding:32px 0 18px}
+    .hero h1{font-size:23px}
+    .step{padding:30px 0}
+    .step-head{gap:8px;align-items:center}
+    .step-head h2{font-size:18px}
+    .step-head .desc{margin-left:0;flex-basis:100%}
+    .body{padding:16px}
+    .bar .url{display:none}
+    .appnav{margin:-16px -16px 16px;padding:12px 16px;flex-wrap:wrap;gap:8px}
+    .appnav .right span:not(.avatar){display:none}
+    .toolbar{flex-direction:column;align-items:stretch}
+    .toolbar .btn.ghost{width:100%}
+    .grid-ev{grid-template-columns:1fr}
+    .stage{max-width:100%}
+    .seatmap{gap:6px}
+    .seatrow{gap:6px}
+    .rowlbl{width:14px}
+    .total b{font-size:18px}
+    body{padding-bottom:66px}
+    .mobile-tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(20,24,48,.07)}
+    .mobile-tabbar .tb{flex:1;text-align:center;padding:8px 0 12px;font-size:10px;color:var(--muted)}
+    .mobile-tabbar .tb .i{display:block;font-size:18px;line-height:1.5}
+    .mobile-tabbar .tb.on{color:var(--indigo);font-weight:700}
+  }
+</style>
+
+<div class="flownav"><div class="wrap">
+  <a href="#s1">1 · 로그인</a>
+  <a href="#s2">2 · 이벤트</a>
+  <a href="#s3">3 · 회차 선택</a>
+  <a href="#s4">4 · 좌석 선택</a>
+  <a href="#s5">5 · 선점·결제</a>
+  <a href="#s6">6 · 내 예약/결제</a>
+  <a href="#s7">7 · 에러 상태</a>
+  <a href="#s8">8 · 상태값 레퍼런스</a>
+</div></div>
+
+<div class="wrap">
+  <div class="hero">
+    <span class="tag">🎟️ 반응형 화면 시안 · v1</span>
+    <h1>Event Ticketing — 반응형 화면 플로우</h1>
+    <p>검증된 백엔드 API 계약을 그대로 반영한 하나의 반응형 페이지입니다. 로그인부터 환불까지 전체 흐름을 따라갑니다.</p>
+    <div class="hint">💡 브라우저 창 너비를 줄여보세요 — 같은 페이지가 자동으로 모바일 레이아웃(컬럼 접힘 · 하단 고정 탭바)으로 전환됩니다. (전환점 720px)</div>
+    <div class="note"><b>이건 동작하는 앱이 아니라 시안입니다.</b> 실제 데이터·Toss 결제창은 자리표시자이고, 색/레이아웃/상태 표현은 FE 구현의 기준점입니다. 디자인: 인디고 계열 · 카드형 · 상태 색상 코딩 · 데스크톱↔모바일 반응형.</div>
+  </div>
+</div>
+
+<!-- 1 -->
+<div class="wrap"><section class="step" id="s1">
+  <div class="step-head"><div class="num">1</div><h2>로그인</h2><span class="api">POST /api/auth/login</span>
+    <div class="desc">성공 시 Access Token은 응답 body, Refresh Token은 HttpOnly 쿠키. 미인증으로 보호 API 접근 시 이 화면으로.</div></div>
+  <div class="screen" style="max-width:420px;margin:0 auto">
+    <div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="url">app.ticketing.local/login</span></div>
+    <div class="body">
+      <div style="text-align:center;margin-bottom:6px;font-size:26px">🎟️</div>
+      <h3 class="t" style="text-align:center">로그인</h3>
+      <p class="sub" style="text-align:center">계정으로 로그인하고 예매를 시작하세요</p>
+      <label class="f">아이디</label><div class="input">test1</div>
+      <label class="f">비밀번호</label><div class="input ph">••••••••••</div>
+      <div style="height:18px"></div><div class="btn pri">로그인</div>
+      <div class="row" style="margin-top:14px;font-size:13px;color:var(--muted)"><span>처음이신가요? <b style="color:var(--indigo)">회원가입</b></span><span class="badge b-slate">JWT</span></div>
+    </div>
+  </div>
+</section></div>
+
+<!-- 2 -->
+<div class="wrap"><section class="step" id="s2">
+  <div class="step-head"><div class="num">2</div><h2>이벤트 목록 · 상세</h2><span class="api">GET /api/events</span>
+    <div class="desc">인증 불필요. 제목 검색 + 페이징(기본 size 20, 정렬 id,desc). 카드 클릭 → 상세.</div></div>
+  <div class="screen">
+    <div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="url">app.ticketing.local/events</span></div>
+    <div class="body">
+      <div class="appnav"><div class="brand">EVENT<span class="b2">TICKETING</span></div><div class="right"><span>내 예약</span><span>·</span><span>내 결제</span><span class="avatar">홍</span></div></div>
+      <div class="toolbar"><div class="search">🔍 제목으로 검색…</div><div class="btn ghost" style="padding:9px 14px">최신순 ▾</div></div>
+      <div class="grid-ev">
+        <div class="ev"><div class="poster"><span>Spring Concert</span></div><div class="meta"><div class="ttl">Spring Concert</div><div class="vn">올림픽홀 · Venue #5</div></div></div>
+        <div class="ev"><div class="poster alt"><span>Jazz Night</span></div><div class="meta"><div class="ttl">Jazz Night</div><div class="vn">블루스퀘어 · Venue #3</div></div></div>
+        <div class="ev"><div class="poster alt2"><span>Rock Festival</span></div><div class="meta"><div class="ttl">Rock Festival</div><div class="vn">잠실주경기장 · Venue #1</div></div></div>
+        <div class="ev"><div class="poster"><span>Musical: Aria</span></div><div class="meta"><div class="ttl">Musical: Aria</div><div class="vn">예술의전당 · Venue #7</div></div></div>
+      </div>
+      <div class="pager"><span>‹</span><span class="on">1</span><span>2</span><span>3</span><span>›</span></div>
+    </div>
+  </div>
+</section></div>
+
+<!-- 3 -->
+<div class="wrap"><section class="step" id="s3">
+  <div class="step-head"><div class="num">3</div><h2>이벤트 상세 · 회차 선택</h2><span class="api">GET /api/events/{id}/schedules</span>
+    <div class="desc">상세 + 회차 목록(시작일 정렬, 종료 회차 제외 옵션). 회차 선택 → 좌석 선택으로.</div></div>
+  <div class="screen">
+    <div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="url">app.ticketing.local/events/1</span></div>
+    <div class="body"><div class="cols side">
+      <div>
+        <div style="height:150px;border-radius:14px;background:linear-gradient(135deg,#6366f1,#8b5cf6);position:relative"><span style="position:absolute;left:18px;bottom:14px;color:#fff;font-weight:800;font-size:22px;text-shadow:0 2px 8px rgba(0,0,0,.3)">Spring Concert</span></div>
+        <h3 class="t" style="margin-top:16px">Spring Concert</h3>
+        <p class="sub">올림픽홀 (Venue #5) · 전석 지정</p>
+        <p style="font-size:14px;color:#41475c">봄을 여는 오케스트라 갈라 콘서트. 약 120분, 인터미션 1회.</p>
+      </div>
+      <div>
+        <div class="row" style="margin-bottom:12px"><h3 class="t">회차</h3><span class="badge b-slate">종료 회차 숨김</span></div>
+        <div class="sched sel"><div><div class="when">7월 1일 (화) 19:00</div><div class="dur">~ 21:00 · 120분</div></div><span class="badge b-indigo">선택됨</span></div>
+        <div class="sched"><div><div class="when">7월 2일 (수) 19:00</div><div class="dur">~ 21:00 · 120분</div></div><span class="badge b-green">예매 가능</span></div>
+        <div class="sched"><div><div class="when">7월 3일 (목) 14:00</div><div class="dur">~ 16:00 · 120분</div></div><span class="badge b-green">예매 가능</span></div>
+        <div style="height:8px"></div><div class="btn pri">선택한 회차로 좌석 보기</div>
+      </div>
+    </div></div>
+  </div>
+</section></div>
+
+<!-- 4 -->
+<div class="wrap"><section class="step" id="s4">
+  <div class="step-head"><div class="num">4</div><h2>좌석 선택 (좌석맵)</h2><span class="api">GET /api/event-schedules/{id}/seats</span>
+    <div class="desc">좌석 응답의 <b>x·y</b>를 배치 좌표로, <b>section·rowName·seatNumber</b>를 표시값으로. 상태·등급을 색으로 구분.</div></div>
+  <div class="screen">
+    <div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="url">app.ticketing.local/schedules/10/seats</span></div>
+    <div class="body"><div class="cols side">
+      <div>
+        <div class="stage">STAGE</div>
+        <div class="seatscroll"><div class="seatmap">
+          <div class="seatrow"><span class="rowlbl">A</span><div class="seat sel">1</div><div class="seat vip">2</div><div class="seat vip">3</div><div class="seat taken">4</div><div class="seat vip">5</div><div class="seat vip">6</div><div class="seat hold">7</div><div class="seat vip">8</div></div>
+          <div class="seatrow"><span class="rowlbl">B</span><div class="seat av">1</div><div class="seat av">2</div><div class="seat taken">3</div><div class="seat av">4</div><div class="seat av">5</div><div class="seat av">6</div><div class="seat av">7</div><div class="seat av">8</div></div>
+          <div class="seatrow"><span class="rowlbl">C</span><div class="seat av">1</div><div class="seat hold">2</div><div class="seat av">3</div><div class="seat av">4</div><div class="seat taken">5</div><div class="seat taken">6</div><div class="seat av">7</div><div class="seat av">8</div></div>
+          <div class="seatrow"><span class="rowlbl">D</span><div class="seat av">1</div><div class="seat av">2</div><div class="seat av">3</div><div class="seat av">4</div><div class="seat av">5</div><div class="seat av">6</div><div class="seat av">7</div><div class="seat av">8</div></div>
+        </div></div>
+        <div class="seatlegend">
+          <span><i style="background:#e6f7f0;border:1px solid #bfe9d6"></i>일반(예매가능)</span>
+          <span><i style="background:#fbe8c8;border:1px solid #f0d699"></i>VIP</span>
+          <span><i style="background:#fdf3e2;border:1px solid #ecd6a6"></i>선점중(HOLD)</span>
+          <span><i style="background:#eceef3;border:1px solid #e2e5ee"></i>예매완료</span>
+          <span><i style="background:#4f46e5"></i>내 선택</span>
+        </div>
+      </div>
+      <div>
+        <h3 class="t">선택 좌석</h3><p class="sub">좌석을 누르면 선점 요청을 보냅니다</p>
+        <div class="summary">
+          <div class="li"><span>구역 / 열 / 번호</span><b>A · 1열 · 1번</b></div>
+          <div class="li"><span>등급</span><b>VIP</b></div>
+          <div class="li"><span>좌표 (x,y)</span><b>100, 80</b></div>
+          <div class="li"><span>금액</span><b>10,000원</b></div>
+        </div>
+        <div style="height:14px"></div><div class="btn pri">이 좌석 선점하기</div>
+        <p class="how" style="font-size:12px;color:var(--muted);margin-top:10px">목록에서 가능해 보여도 동시 요청으로 실패할 수 있어, 선점 API 응답을 최종 결과로 사용합니다.</p>
+      </div>
+    </div></div>
+  </div>
+</section></div>
+
+<!-- 5 -->
+<div class="wrap"><section class="step" id="s5">
+  <div class="step-head"><div class="num">5</div><h2>좌석 선점 → 결제</h2>
+    <span class="api">POST /reservations/hold</span> <span class="api">/payments/toss/ready · confirm</span>
+    <div class="desc">선점 성공 시 예약·좌석이 HOLD. 응답 <b>holdExpiredAt</b> 기준 카운트다운. 시간 안에 결제(ready→Toss→confirm).</div></div>
+  <div class="screen">
+    <div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="url">app.ticketing.local/checkout</span></div>
+    <div class="body"><div class="cols side">
+      <div>
+        <div class="timer">⏳ 결제 대기 <span class="clock">04:32</span> 남음 · 지나면 좌석 자동 해제(EXPIRED)</div>
+        <h3 class="t">주문 확인</h3><p class="sub">예약 #1000 · <span class="badge b-amber">HOLD</span></p>
+        <div class="summary">
+          <div class="li"><span>공연</span><b>Spring Concert</b></div>
+          <div class="li"><span>회차</span><b>7/1 (화) 19:00</b></div>
+          <div class="li"><span>좌석</span><b>A · 1열 1번 (VIP)</b></div>
+          <div class="li"><span>주문번호</span><b>reservation-1000-order</b></div>
+        </div>
+        <div class="total"><span class="muted">결제 금액</span><b>10,000원</b></div>
+        <div class="btn pri">결제하기</div>
+      </div>
+      <div>
+        <h3 class="t">결제</h3><p class="sub">ready 응답의 clientKey/orderId/amount로 Toss 결제창 호출</p>
+        <div class="toss"><div class="logo">toss</div><div style="font-size:13px">Toss 결제창 (SDK)</div><div style="font-size:12px;margin-top:6px">카드 · 간편결제 · 계좌이체</div><div style="margin-top:14px" class="badge b-slate">외부 SDK · 시안에선 자리표시자</div></div>
+        <p class="how" style="font-size:12px;color:var(--muted);margin-top:12px">성공 URL로 받은 <b>paymentKey·orderId·amount</b>를 confirm에 전달 → 서버가 검증 후 예약·좌석을 RESERVED로 확정.</p>
+      </div>
+    </div></div>
+  </div>
+</section></div>
+
+<!-- 6 -->
+<div class="wrap"><section class="step" id="s6">
+  <div class="step-head"><div class="num">6</div><h2>내 예약 · 내 결제 · 환불</h2>
+    <span class="api">/reservations/me · /payments/me</span> <span class="api">cancel · refund</span>
+    <div class="desc">HOLD는 <b>결제 전 취소</b>, RESERVED는 <b>환불</b>로 분기. 환불 성공 시 결제 CANCELED · 예약 REFUNDED · 좌석 AVAILABLE.</div></div>
+  <div class="screen">
+    <div class="bar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="url">app.ticketing.local/me</span></div>
+    <div class="body"><div class="cols two">
+      <div>
+        <h3 class="t">내 예약</h3><p class="sub">예약 상태별 동작이 다릅니다</p>
+        <div class="lrow"><div class="info"><div class="ttl">Spring Concert · A 1열 1번</div><div class="meta">예약 #1000 · 7/1 19:00</div></div><div class="act"><span class="badge b-green">RESERVED</span><span class="mini rose">환불</span></div></div>
+        <div class="lrow"><div class="info"><div class="ttl">Jazz Night · B 3열 5번</div><div class="meta">예약 #1014 · 7/2 · 04:11 남음</div></div><div class="act"><span class="badge b-amber">HOLD</span><span class="mini">취소</span></div></div>
+        <div class="lrow"><div class="info"><div class="ttl">Rock Festival · C 2열 7번</div><div class="meta">예약 #0992 · 6/20</div></div><div class="act"><span class="badge b-rose">REFUNDED</span></div></div>
+        <div class="lrow"><div class="info"><div class="ttl">Musical: Aria · D 1열 2번</div><div class="meta">예약 #0980 · 6/19</div></div><div class="act"><span class="badge b-slate">EXPIRED</span></div></div>
+      </div>
+      <div>
+        <h3 class="t">내 결제</h3><p class="sub">기본 정렬 createdAt,desc · 페이징</p>
+        <div class="lrow"><div class="info"><div class="ttl">10,000원 · Spring Concert</div><div class="meta">reservation-1000-order · TOSS</div></div><div class="act"><span class="badge b-green">APPROVED</span></div></div>
+        <div class="lrow"><div class="info"><div class="ttl">10,000원 · Rock Festival</div><div class="meta">reservation-0992-order · TOSS</div></div><div class="act"><span class="badge b-rose">CANCELED</span></div></div>
+        <div class="lrow"><div class="info"><div class="ttl">10,000원 · Jazz Night</div><div class="meta">reservation-1014-order · TOSS</div></div><div class="act"><span class="badge b-indigo">READY</span></div></div>
+        <div class="hr"></div><div class="row"><span class="muted" style="font-size:13px">결제 상세 → 환불 확인 모달</span><span class="badge b-slate">GET /payments/{id}</span></div>
+      </div>
+    </div></div>
+  </div>
+</section></div>
+
+<!-- 7 -->
+<div class="wrap"><section class="step" id="s7">
+  <div class="step-head"><div class="num">7</div><h2>에러 상태 표현</h2><span class="api">code · status · message</span>
+    <div class="desc">모든 에러는 공통 형식(<code>code / status / message / data=null</code>). status로 분기, message 노출. (실제 핸들러 출력 기준)</div></div>
+  <div class="toasts">
+    <div class="toast t400"><div class="code badge b-slate">400 · BAD_REQUEST</div><div class="msg">Reservation not found.</div><div class="how">없거나 본인 소유가 아닌 리소스 → message 표시</div></div>
+    <div class="toast t401"><div class="code badge b-amber">401 · UNAUTHORIZED</div><div class="msg">Invalid login id or password.</div><div class="how">토큰 재발급 1회 시도 후 실패 시 로그인으로</div></div>
+    <div class="toast t409"><div class="code badge b-rose">409 · CONFLICT</div><div class="msg">Schedule seat is not available.</div><div class="how">이미 선점된 좌석 → 좌석맵 새로고침 후 안내</div></div>
+  </div>
+</section></div>
+
+<!-- 8 -->
+<div class="wrap"><section class="step" id="s8" style="border-bottom:0">
+  <div class="step-head"><div class="num">8</div><h2>상태값 레퍼런스</h2>
+    <div class="desc">뱃지 색상 코딩의 기준. 백엔드 enum과 1:1 매핑.</div></div>
+  <div class="screen"><div class="body"><div class="ref">
+    <div><h4>예약 (Reservation)</h4>
+      <div class="item"><span class="badge b-amber">HOLD</span> 결제 전 임시 선점</div>
+      <div class="item"><span class="badge b-green">RESERVED</span> 결제·좌석 확정</div>
+      <div class="item"><span class="badge b-slate">EXPIRED</span> 선점 시간 만료</div>
+      <div class="item"><span class="badge b-slate">CANCELED</span> 결제 전 취소</div>
+      <div class="item"><span class="badge b-rose">REFUNDED</span> 결제 후 환불</div></div>
+    <div><h4>결제 (Payment)</h4>
+      <div class="item"><span class="badge b-indigo">READY</span> 준비 완료</div>
+      <div class="item"><span class="badge b-indigo">CONFIRMING</span> 승인 처리 중</div>
+      <div class="item"><span class="badge b-green">APPROVED</span> 승인 완료</div>
+      <div class="item"><span class="badge b-rose">CANCELED</span> 취소 완료</div>
+      <div class="item"><span class="badge b-amber">CONFIRM_FAILED · CANCELING · …</span> 실패/처리중</div></div>
+    <div><h4>좌석 (Seat)</h4>
+      <div class="item"><span class="badge b-green">AVAILABLE</span> 예매 가능</div>
+      <div class="item"><span class="badge b-amber">HOLD</span> 선점중</div>
+      <div class="item"><span class="badge b-slate">RESERVED</span> 예매 완료</div>
+      <div class="hr"></div>
+      <div class="item">등급: <span class="badge b-amber" style="margin-left:4px">VIP</span> <span class="badge b-slate">NORMAL</span></div></div>
+  </div></div></div>
+</section></div>
+
+<div class="wrap"><footer>
+  Event Ticketing 반응형 화면 시안 · 백엔드 API 계약 기반<br>
+  <span class="pill">인증: JWT (Bearer)</span><span class="pill">기본 URL: /api</span><span class="pill">반응형 전환점 720px</span><span class="pill">시안 — 동작 앱 아님</span>
+</footer></div>
+
+<nav class="mobile-tabbar" aria-hidden="true">
+  <div class="tb on"><span class="i">🏠</span>홈</div>
+  <div class="tb"><span class="i">🔍</span>검색</div>
+  <div class="tb"><span class="i">🎫</span>예약</div>
+  <div class="tb"><span class="i">👤</span>마이</div>
+</nav>

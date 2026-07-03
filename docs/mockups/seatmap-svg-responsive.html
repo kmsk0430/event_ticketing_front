@@ -1,0 +1,229 @@
+<title>좌석맵 — 웹/모바일 동일 (x/y · SVG 반응형)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#eef0f7;--panel:#fff;--ink:#1c2030;--muted:#6b7186;--line:#e5e7f0;
+    --indigo:#4f46e5;--indigo-soft:#eef0ff;--indigo-ink:#3730a3;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  }
+  *{box-sizing:border-box}html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+  .hero{padding:40px 0 14px}
+  .tag{display:inline-block;font-size:12px;font-weight:700;color:var(--indigo-ink);background:var(--indigo-soft);padding:4px 10px;border-radius:999px;margin-bottom:12px}
+  .hero h1{font-size:27px;margin:0 0 8px;letter-spacing:-.4px}
+  .hero p{margin:0;color:var(--muted);max-width:780px}
+  .note{margin-top:14px;font-size:13px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:12px;padding:12px 14px}
+  .note b{color:var(--ink)}
+
+  .section{padding:26px 0}
+  .h2{font-size:18px;margin:0 0 4px;letter-spacing:-.3px}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 16px}
+
+  /* compare grid */
+  .compare{display:grid;gap:22px;align-items:start}
+  @media(min-width:820px){.compare{grid-template-columns:1fr 320px}}
+
+  /* device frames */
+  .frame{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(20,24,48,.06),0 8px 24px rgba(20,24,48,.07);overflow:hidden}
+  .fbar{display:flex;align-items:center;gap:7px;padding:10px 13px;border-bottom:1px solid var(--line);background:#fafbfe}
+  .dot{width:10px;height:10px;border-radius:50%}.dot.r{background:#ff5f57}.dot.y{background:#febc2e}.dot.g{background:#28c840}
+  .furl{margin-left:8px;font-size:12px;color:var(--muted);font-family:ui-monospace,monospace}
+  .fbody{padding:16px}
+  .ftag{font-size:11px;font-weight:700;color:var(--indigo-ink);background:var(--indigo-soft);padding:3px 8px;border-radius:6px;margin-left:auto}
+
+  .phone{width:300px;background:#11131f;border-radius:34px;padding:8px;box-shadow:0 10px 28px rgba(20,24,48,.18);margin:0 auto;position:relative}
+  .pscreen{background:#fff;border-radius:27px;overflow:hidden}
+  .pnotch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:96px;height:20px;background:#11131f;border-radius:0 0 13px 13px;z-index:5}
+  .psbar{height:30px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 16px 5px;font-size:11px;font-weight:700}
+  .ptop{padding:8px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:space-between}
+  .pbody{padding:12px}
+
+  /* svg seatmap */
+  .mapbox{background:#f7f8fc;border:1px solid var(--line);border-radius:12px;padding:10px}
+  .seatsvg{display:block;width:100%;height:auto;touch-action:manipulation}
+  .seat{cursor:pointer;stroke:#fff;stroke-width:1.4}
+  .s-av{fill:#2fb98a}.s-vip{fill:#d29a33}.s-hold{fill:#e08a3a}.s-taken{fill:#c8ccd8;cursor:not-allowed}.s-sel{fill:#4f46e5}
+  .stage-rect{fill:#0f1222}.stage-txt{fill:#cfd3e6;font:700 16px var(--font);letter-spacing:4px}
+
+  /* zoom scroll for phone */
+  .pv-scroll{overflow:auto;-webkit-overflow-scrolling:touch;border-radius:8px;max-height:340px}
+  .pv-scroll.zoom .seatsvg{width:240%}
+  .zbtn{font-size:12px;font-weight:700;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 10px;cursor:pointer;color:var(--ink)}
+
+  /* legend + selection */
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:14px;font-size:12.5px;color:var(--muted)}
+  .legend i{width:13px;height:13px;border-radius:4px;display:inline-block;vertical-align:-2px;margin-right:5px;border:1px solid rgba(0,0,0,.06)}
+  .selpanel{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:13px 15px;background:#fafbff;font-size:13px}
+  .selpanel b{color:var(--indigo-ink)}
+  .chips{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:11.5px;font-weight:700;background:var(--indigo-soft);color:var(--indigo-ink);padding:3px 8px;border-radius:999px}
+  .pcount{font-size:11px;color:var(--muted);font-weight:600}
+
+  .points{display:grid;gap:10px;margin-top:8px}
+  @media(min-width:760px){.points{grid-template-columns:repeat(3,1fr)}}
+  .pt{border:1px solid var(--line);border-radius:12px;padding:13px 15px;background:#fff}
+  .pt h4{margin:0 0 5px;font-size:13.5px}
+  .pt p{margin:0;font-size:12.5px;color:var(--muted)}
+  footer{padding:24px 0 60px;color:var(--muted);font-size:12.5px;text-align:center}
+  .pill{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:2px;font-size:12px}
+</style>
+
+<div class="wrap">
+  <div class="hero">
+    <span class="tag">🪑 좌석맵 데모 · x/y 좌표 → SVG 반응형</span>
+    <h1>웹·모바일에서 좌석 자리는 동일합니다</h1>
+    <p>아래 두 화면은 <b>완전히 같은 좌석 좌표(x/y) 데이터</b>를 그립니다. 넓은 화면이든 좁은 폰이든 좌석 배치·간격·이웃관계가 동일하고 <b>전체 크기만</b> 달라집니다. (의도적으로 직선 그리드가 아닌 <b>곡선형 배치</b>로 만들어 좌표 기반임을 보여줍니다.)</p>
+    <div class="note">💡 <b>좌석을 눌러보세요.</b> 한쪽에서 고른 자리가 다른 쪽에서도 같은 위치에 선택됩니다 → 두 화면이 같은 좌표를 공유한다는 증거입니다. 브라우저 창을 줄이면 전체가 비율 유지하며 작아집니다.</div>
+  </div>
+
+  <section class="section">
+    <h2 class="h2">데스크톱 vs 모바일 — 같은 도면</h2>
+    <p class="sub">동일한 SVG <code>viewBox</code>에 좌석을 x/y로 배치. 컨테이너 폭에 맞춰 통째로 스케일.</p>
+    <div class="compare">
+      <!-- desktop -->
+      <div class="frame">
+        <div class="fbar"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="furl">app.ticketing.local/schedules/10/seats</span><span class="ftag">데스크톱</span></div>
+        <div class="fbody">
+          <div class="mapbox"><svg class="seatsvg" id="svg-desktop" preserveAspectRatio="xMidYMid meet" role="img" aria-label="seat map"></svg></div>
+          <div class="legend">
+            <span><i style="background:#2fb98a"></i>일반(예매가능)</span>
+            <span><i style="background:#d29a33"></i>VIP</span>
+            <span><i style="background:#e08a3a"></i>선점중(HOLD)</span>
+            <span><i style="background:#c8ccd8"></i>예매완료</span>
+            <span><i style="background:#4f46e5"></i>내 선택</span>
+          </div>
+        </div>
+      </div>
+      <!-- mobile -->
+      <div>
+        <div class="phone"><div class="pnotch"></div><div class="pscreen">
+          <div class="psbar"><span>9:41</span><span>● ▮▮ 100%</span></div>
+          <div class="ptop"><span>좌석 선택</span><button class="zbtn" id="zoomBtn">🔍 확대</button></div>
+          <div class="pbody">
+            <div class="pv-scroll" id="pvscroll"><svg class="seatsvg" id="svg-mobile" preserveAspectRatio="xMidYMid meet" role="img" aria-label="seat map"></svg></div>
+            <div class="pcount" id="pcount" style="margin-top:8px">선택 0석</div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="selpanel">
+      선택한 좌석 <b id="selCount">0</b>석 · 총 <b id="selSum">0</b>원
+      <div class="chips" id="selChips"></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2 class="h2">왜 자리가 같게 나오나</h2>
+    <div class="points">
+      <div class="pt"><h4>좌표는 하나의 도면</h4><p>x/y는 가상 좌표 공간(viewBox) 안의 위치. 화면 크기가 달라져도 도면 자체는 안 바뀝니다.</p></div>
+      <div class="pt"><h4>스케일만 변함</h4><p>SVG를 width:100%로 두면 브라우저가 도면을 통째로 확대/축소. 배치·간격·순서는 픽셀 비율까지 동일.</p></div>
+      <div class="pt"><h4>모바일은 확대로 보완</h4><p>좌석이 작아 누르기 어려우면 핀치줌/스크롤로 확대(우측 폰의 🔍 확대 버튼). 배치는 그대로 유지.</p></div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    x/y 좌표 + SVG viewBox = 웹·모바일 동일 좌석 도면<br>
+    <span class="pill">같은 데이터 한 벌</span><span class="pill">곡선/임의 배치 가능</span><span class="pill">관리자 좌석 커스터마이징과 호환</span><span class="pill">시안 — 동작 앱 아님</span>
+  </div>
+</footer>
+
+<script>
+  const NS = "http://www.w3.org/2000/svg";
+  const VB = { w: 1000, h: 560 };
+
+  // ---- 좌석 데이터: x/y 좌표 (DB의 x,y에 해당). 곡선형 오디토리움으로 생성 ----
+  function buildSeats() {
+    const seats = [], rows = 9, cols = 18, cx0 = 500, gapX = 48, top = 130, gapY = 45;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const off = c - (cols - 1) / 2;
+        const x = cx0 + off * gapX;
+        const y = top + r * gapY + off * off * 1.0;   // 가장자리가 처지는 아치형
+        const idx = r * cols + c;
+        let status = "av";
+        if (idx % 7 === 0) status = "taken";
+        else if (idx % 13 === 0) status = "hold";
+        const type = r < 2 ? "vip" : "normal";
+        seats.push({
+          id: String.fromCharCode(65 + r) + "-" + (c + 1),
+          label: String.fromCharCode(65 + r) + (c + 1),
+          x, y, status, type,
+          price: type === "vip" ? 20000 : 10000
+        });
+      }
+    }
+    return seats;
+  }
+  const SEATS = buildSeats();
+  const selected = new Set();
+
+  function cls(s) {
+    if (selected.has(s.id)) return "seat s-sel";
+    if (s.status === "taken") return "seat s-taken";
+    if (s.status === "hold") return "seat s-hold";
+    return "seat " + (s.type === "vip" ? "s-vip" : "s-av");
+  }
+
+  function render(svg) {
+    svg.setAttribute("viewBox", `0 0 ${VB.w} ${VB.h}`);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    // stage
+    const st = document.createElementNS(NS, "rect");
+    st.setAttribute("x", 320); st.setAttribute("y", 24);
+    st.setAttribute("width", 360); st.setAttribute("height", 44); st.setAttribute("rx", 10);
+    st.setAttribute("class", "stage-rect");
+    svg.appendChild(st);
+    const tx = document.createElementNS(NS, "text");
+    tx.setAttribute("x", 500); tx.setAttribute("y", 53); tx.setAttribute("text-anchor", "middle");
+    tx.setAttribute("class", "stage-txt"); tx.textContent = "STAGE";
+    svg.appendChild(tx);
+    // seats
+    for (const s of SEATS) {
+      const rect = document.createElementNS(NS, "rect");
+      rect.setAttribute("x", s.x - 16); rect.setAttribute("y", s.y - 14);
+      rect.setAttribute("width", 32); rect.setAttribute("height", 28); rect.setAttribute("rx", 7);
+      rect.setAttribute("class", cls(s));
+      rect.setAttribute("data-id", s.id);
+      svg.appendChild(rect);
+    }
+  }
+
+  const svgs = [document.getElementById("svg-desktop"), document.getElementById("svg-mobile")];
+  function renderAll() { svgs.forEach(render); updatePanel(); }
+
+  function updatePanel() {
+    const ids = [...selected];
+    const sum = ids.reduce((a, id) => a + (SEATS.find(s => s.id === id)?.price || 0), 0);
+    document.getElementById("selCount").textContent = ids.length;
+    document.getElementById("selSum").textContent = sum.toLocaleString();
+    document.getElementById("pcount").textContent = "선택 " + ids.length + "석";
+    const chips = document.getElementById("selChips");
+    chips.innerHTML = "";
+    ids.sort().forEach(id => {
+      const c = document.createElement("span");
+      c.className = "chip"; c.textContent = SEATS.find(s => s.id === id).label;
+      chips.appendChild(c);
+    });
+  }
+
+  document.addEventListener("click", e => {
+    const id = e.target && e.target.getAttribute && e.target.getAttribute("data-id");
+    if (!id) return;
+    const seat = SEATS.find(s => s.id === id);
+    if (!seat || seat.status === "taken") return;
+    if (selected.has(id)) selected.delete(id); else selected.add(id);
+    renderAll();   // 두 SVG 모두 갱신 → 같은 자리 동기화
+  });
+
+  document.getElementById("zoomBtn").addEventListener("click", () => {
+    const box = document.getElementById("pvscroll");
+    box.classList.toggle("zoom");
+    document.getElementById("zoomBtn").textContent = box.classList.contains("zoom") ? "🔍 축소" : "🔍 확대";
+  });
+
+  renderAll();
+</script>

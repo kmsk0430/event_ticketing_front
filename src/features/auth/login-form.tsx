@@ -1,0 +1,106 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { ApiError } from "@/shared/api/api-client";
+import { useAuth } from "@/features/auth/use-auth";
+
+const loginSchema = z.object({
+  loginId: z.string().trim().min(1, "아이디를 입력하세요."),
+  password: z.string().min(1, "비밀번호를 입력하세요."),
+});
+
+type LoginFormValues = z.infer<typeof loginSchema>;
+
+function safeDestination(next: string) {
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/events";
+}
+
+export function LoginForm({ next }: { next: string }) {
+  const router = useRouter();
+  const { login, loginError, isLoggingIn, isAuthenticated } = useAuth();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { loginId: "", password: "" },
+  });
+
+  useEffect(() => {
+    if (isAuthenticated) router.replace(safeDestination(next));
+  }, [isAuthenticated, next, router]);
+
+  const submit = handleSubmit(async (values) => {
+    try {
+      await login(values);
+      router.replace(safeDestination(next));
+    } catch {
+      // useMutation의 loginError를 폼 안에 표시한다.
+    }
+  });
+
+  return (
+    <form onSubmit={submit} className="mt-6 space-y-4">
+      <label className="block">
+        <span className="text-sm font-semibold text-zinc-700">아이디</span>
+        <input
+          {...register("loginId")}
+          autoComplete="username"
+          className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+        />
+        {errors.loginId && (
+          <span className="mt-1 block text-xs text-rose-600">
+            {errors.loginId.message}
+          </span>
+        )}
+      </label>
+
+      <label className="block">
+        <span className="text-sm font-semibold text-zinc-700">비밀번호</span>
+        <input
+          {...register("password")}
+          type="password"
+          autoComplete="current-password"
+          className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+        />
+        {errors.password && (
+          <span className="mt-1 block text-xs text-rose-600">
+            {errors.password.message}
+          </span>
+        )}
+      </label>
+
+      {loginError && (
+        <p
+          role="alert"
+          className="rounded-xl bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
+        >
+          {loginError instanceof ApiError
+            ? loginError.message
+            : "로그인 요청에 실패했습니다."}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={isLoggingIn}
+        className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {isLoggingIn ? "로그인 중…" : "로그인"}
+      </button>
+
+      <p className="text-center text-sm text-zinc-500">
+        처음이신가요?{" "}
+        <Link href="/signup" className="font-semibold text-indigo-600">
+          회원가입
+        </Link>
+      </p>
+    </form>
+  );
+}
