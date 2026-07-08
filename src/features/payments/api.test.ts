@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { confirmTossPayment, readyTossPayment } from "@/features/payments/api";
+import {
+  confirmTossPayment,
+  getMyPayments,
+  readyTossPayment,
+  refundTossPayment,
+} from "@/features/payments/api";
 import { authedClient } from "@/shared/api/authed-client";
 
 vi.mock("@/shared/api/authed-client", () => ({
@@ -53,5 +58,39 @@ describe("payment api", () => {
         amount: 10000,
       }),
     });
+  });
+
+  it("refunds a payment by reservation id", async () => {
+    vi.mocked(authedClient).mockResolvedValue({
+      paymentId: 2000,
+      reservationId: 1000,
+      orderId: "reservation-1000-order",
+      paymentKey: "payment-key",
+      amount: 10000,
+      status: "CANCELED",
+      provider: "TOSS",
+    });
+
+    await refundTossPayment({ reservationId: 1000 });
+
+    expect(authedClient).toHaveBeenCalledWith("/payments/toss/refund", {
+      method: "POST",
+      body: JSON.stringify({ reservationId: 1000 }),
+    });
+  });
+
+  it("fetches my payments with paging params", async () => {
+    vi.mocked(authedClient).mockResolvedValue({
+      content: [],
+      page: 0,
+      size: 20,
+      totalElements: 0,
+      totalPages: 1,
+      hasNext: false,
+    });
+
+    await getMyPayments({ page: 1, size: 10 });
+
+    expect(authedClient).toHaveBeenCalledWith("/payments/me?page=1&size=10");
   });
 });
