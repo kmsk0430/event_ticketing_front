@@ -1,11 +1,12 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { login, logout } from "@/features/auth/api";
 import type { LoginRequest } from "@/features/auth/types";
 import { useAuthStore } from "@/stores/auth-store";
 
 export function useAuth() {
+  const queryClient = useQueryClient();
   const status = useAuthStore((state) => state.status);
   const user = useAuthStore((state) => state.user);
   const clear = useAuthStore((state) => state.clear);
@@ -19,7 +20,10 @@ export function useAuth() {
 
   const logoutMutation = useMutation({
     mutationFn: logout,
-    onSettled: () => clear(),
+    onSettled: () => {
+      clear();
+      queryClient.clear();
+    },
   });
 
   return {
