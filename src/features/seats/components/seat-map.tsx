@@ -1,7 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useHoldReservation } from "@/features/reservations/queries";
+import type { HoldReservationResponse } from "@/features/reservations/types";
 import { useSeatSelectionStore } from "@/providers/seat-selection-provider";
+import { ApiError } from "@/shared/api/api-client";
+import { queryKeys } from "@/shared/api/query-keys";
+import { useAuthStore } from "@/stores/auth-store";
 import type { SeatResponse, SeatStatus, SeatType } from "../types";
 
 const SEAT_WIDTH = 28;
@@ -11,6 +18,16 @@ const MAP_PADDING = 36;
 type ViewBox = {
   width: number;
   height: number;
+};
+
+type HeldReservationState = {
+  scheduleId: number;
+  reservation: HoldReservationResponse;
+};
+
+type HoldErrorState = {
+  scheduleId: number;
+  message: string;
 };
 
 export function SeatMap({
@@ -29,6 +46,15 @@ export function SeatMap({
     offsetX: number;
     offsetY: number;
   } | null>(null);
+  const [heldReservation, setHeldReservation] =
+    useState<HeldReservationState | null>(null);
+  const [holdError, setHoldError] = useState<HoldErrorState | null>(null);
+
+  const router = useRouter();
+  const pathname = usePathname();
+  const queryClient = useQueryClient();
+  const authStatus = useAuthStore((state) => state.status);
+  const holdMutation = useHoldReservation(scheduleId);
 
   const selectedSeatId = useSeatSelectionStore((state) =>
     state.scheduleId === scheduleId ? state.scheduleSeatId : null,
@@ -38,10 +64,65 @@ export function SeatMap({
 
   const viewBox = useMemo(() => getViewBox(seats), [seats]);
   const selectedSeat = seats.find((seat) => seat.id === selectedSeatId);
+  const activeHeldReservation =
+    heldReservation?.scheduleId === scheduleId
+      ? heldReservation.reservation
+      : null;
+  const activeHoldError =
+    holdError?.scheduleId === scheduleId ? holdError.message : null;
+  const heldSeat = seats.find(
+    (seat) => seat.id === activeHeldReservation?.scheduleSeatId,
+  );
+  const remainingMs = useHoldRemainingMs(
+    activeHeldReservation?.holdExpiredAt ?? null,
+  );
+
+  useEffect(() => {
+    if (!activeHeldReservation) return;
+
+    const expiresInMs = Math.max(
+      0,
+      new Date(activeHeldReservation.holdExpiredAt).getTime() - Date.now(),
+    );
+
+    const timeoutId = window.setTimeout(() => {
+      setHeldReservation((current) =>
+        current?.reservation.id === activeHeldReservation.id ? null : current,
+      );
+      clearSelection();
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.seats(scheduleId),
+      });
+    }, expiresInMs);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [activeHeldReservation, clearSelection, queryClient, scheduleId]);
 
   const resetView = () => {
     setZoom(1);
     setOffset({ x: 0, y: 0 });
+  };
+
+  const holdSelectedSeat = async () => {
+    if (!selectedSeat) return;
+
+    if (authStatus !== "authenticated") {
+      router.push(`/login?next=${encodeURIComponent(pathname)}`);
+      return;
+    }
+
+    setHoldError(null);
+
+    try {
+      const reservation = await holdMutation.mutateAsync({
+        scheduleId,
+        scheduleSeatId: selectedSeat.id,
+      });
+      setHeldReservation({ scheduleId, reservation });
+      router.push(`/checkout/${reservation.id}`);
+    } catch (error) {
+      setHoldError({ scheduleId, message: getHoldErrorMessage(error) });
+    }
   };
 
   return (
@@ -155,7 +236,9 @@ export function SeatMap({
                       stroke={selected ? "#4f46e5" : getSeatStroke(seat.status)}
                       strokeWidth={selected ? 4 : 1.5}
                       opacity={disabled ? 0.72 : 1}
-                      className={disabled ? "cursor-not-allowed" : "cursor-pointer"}
+                      className={
+                        disabled ? "cursor-not-allowed" : "cursor-pointer"
+                      }
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={() => {
                         if (disabled) return;
@@ -204,6 +287,44 @@ export function SeatMap({
           <p className="mt-3 text-sm text-zinc-500">선택된 좌석이 없습니다.</p>
         )}
 
+        <button
+          type="button"
+          onClick={holdSelectedSeat}
+          disabled={!selectedSeat || holdMutation.isPending}
+          className="mt-4 w-full rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-zinc-300"
+        >
+          {holdMutation.isPending ? "선점 중..." : "좌석 선점"}
+        </button>
+
+        {authStatus !== "authenticated" ? (
+          <p className="mt-2 text-xs leading-5 text-zinc-500">
+            좌석 선점은 로그인 후 가능합니다.
+          </p>
+        ) : null}
+
+        {activeHoldError ? (
+          <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+            {activeHoldError}
+          </div>
+        ) : null}
+
+        {activeHeldReservation && remainingMs > 0 ? (
+          <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+            <p className="font-bold text-amber-950">선점이 완료되었습니다.</p>
+            <p className="mt-1 text-amber-800">
+              예약 #{activeHeldReservation.id}
+            </p>
+            {heldSeat ? (
+              <p className="mt-1 text-amber-800">
+                {heldSeat.section} {heldSeat.rowName}열 {heldSeat.seatNumber}번
+              </p>
+            ) : null}
+            <p className="mt-2 font-semibold text-amber-950">
+              남은 시간 {formatRemainingTime(remainingMs)}
+            </p>
+          </div>
+        ) : null}
+
         <dl className="mt-5 grid gap-2 text-sm">
           <LegendItem color="#22c55e" label="선택 가능" />
           <LegendItem color="#facc15" label="VIP 좌석" />
@@ -213,6 +334,42 @@ export function SeatMap({
       </aside>
     </section>
   );
+}
+
+function useHoldRemainingMs(holdExpiredAt: string | null) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!holdExpiredAt) return;
+
+    const intervalId = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(intervalId);
+  }, [holdExpiredAt]);
+
+  if (!holdExpiredAt) return 0;
+  return Math.max(0, new Date(holdExpiredAt).getTime() - now);
+}
+
+function formatRemainingTime(remainingMs: number) {
+  const totalSeconds = Math.ceil(remainingMs / 1_000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+function getHoldErrorMessage(error: unknown) {
+  if (error instanceof ApiError && error.status === 409) {
+    return "이미 선점되었거나 예약된 좌석입니다. 좌석 상태를 다시 확인해 주세요.";
+  }
+
+  if (error instanceof ApiError && error.status === 401) {
+    return "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.";
+  }
+
+  return error instanceof Error
+    ? error.message
+    : "좌석 선점에 실패했습니다. 잠시 후 다시 시도해 주세요.";
 }
 
 function LegendItem({ color, label }: { color: string; label: string }) {
