@@ -59,7 +59,7 @@
 
 **원칙: DB의 `x`, `y` 좌표를 SVG `viewBox`에 그대로 렌더한다.** → 웹·모바일이 **동일한 좌석 배치**, 전체 크기만 스케일.
 
-- 좌석 응답 필드: `x, y, section, rowName, seatNumber, seatType(VIP/NORMAL), status(AVAILABLE/HOLD/RESERVED)`.
+- 좌석 응답 필드: `x, y, section, rowName, seatNumber, seatType(VIP/NORMAL), price, status(AVAILABLE/HOLD/RESERVED)`.
 - `<svg viewBox="0 0 W H" class="w-full h-auto">` + 좌석을 `<rect>`로 x/y에 배치 → 컨테이너 폭에 맞춰 통째로 비율 유지 스케일.
 - **웹/모바일 동일 보장**: 같은 좌표 데이터·같은 viewBox이므로 배치·간격·이웃관계가 픽셀 비율까지 동일. 임의 배치(곡선/구역)도 가능.
 - **모바일 확대**: 좌석이 작아 터치가 어려우면 핀치줌/팬(예: `react-zoom-pan-pinch`) 또는 CSS transform. **배치는 유지**, 크기만 확대.

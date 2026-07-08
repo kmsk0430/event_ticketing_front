@@ -1,7 +1,7 @@
 # Event Ticketing Frontend TODO
 
 이 문서는 현재 프론트엔드 구현 상태와 다음에 만들어야 할 작업을 정리한다.
-기준일: 2026-07-03
+기준일: 2026-07-08
 
 관련 설계 문서:
 
@@ -41,6 +41,7 @@
 - 좌석 조회/선택
   - 회차별 좌석 조회 API
   - 좌표 기반 SVG 좌석맵
+  - 회차 좌석 가격 표시
   - 좌석 상태별 색상 표시: `AVAILABLE`, `HOLD`, `RESERVED`
   - 좌석 타입 표시: `VIP`, `NORMAL`
   - 확대/축소, 드래그 팬, 선택 좌석 표시
@@ -67,11 +68,11 @@
   - 서버 선점 요청(`POST /reservations/hold`)과 연결되었다.
   - 선점 성공 후 예약 ID와 남은 시간을 표시한다.
   - 선점 만료 시 선택 상태를 비우고 좌석 목록을 다시 조회한다.
-  - 아직 결제/checkout 화면으로 이어지지는 않는다.
+  - 선점 성공 후 checkout 화면으로 이동한다.
 
 - MSW
-  - 인증, 이벤트, 회차, 좌석 조회, 예약 선점 목업은 있다.
-  - 결제, 마이페이지, 취소/환불 목업은 없다.
+  - 인증, 이벤트, 회차, 좌석 조회, 예약 선점, 결제, 마이페이지, 취소/환불 목업이 있다.
+  - 결제 준비 금액은 선점된 좌석의 `price`를 기준으로 만든다.
 
 ## 다음 구현 우선순위
 
@@ -120,19 +121,19 @@
 - [x] `features/payments` 추가
   - [x] `POST /payments/toss/ready`
   - [x] `POST /payments/toss/confirm`
-  - [ ] `POST /payments/toss/refund`
+  - [x] `POST /payments/toss/refund`
   - [x] 결제 상태 타입 정의
 - [x] checkout 라우트 추가
   - [x] `/checkout/[reservationId]`
   - [x] 선점된 예약의 결제 금액/주문 요약 표시
+  - [x] 결제 금액은 백엔드 ready 응답의 좌석 가격 기준 금액을 사용한다.
   - [x] Toss SDK 결제창 호출
 - [x] Toss 콜백 라우트 추가
   - [x] `/payments/toss/success`
   - [x] `/payments/toss/fail`
   - [x] success query의 `paymentKey`, `orderId`, `amount` 검증 후 confirm 호출
-- [ ] 결제 성공 후 이동
-  - 현재는 완료 결과를 보여주고 `/events`로 돌아갈 수 있다.
-  - `/me/reservations` 구현 후 결제 완료 시 내 예약으로 이동한다.
+- [x] 결제 성공 후 이동
+  - 현재는 완료 결과를 보여주고 `/me/reservations` 또는 `/events`로 이동할 수 있다.
 - [x] 결제 실패/취소 처리
   - failUrl에서 `code`, `message`, `orderId`를 표시한다.
   - Toss 결제창 열기 실패 메시지를 checkout에 표시한다.
@@ -153,21 +154,25 @@
 
 해야 할 일:
 
-- 보호 라우트 그룹 추가
-  - `(protected)/layout.tsx`에서 `AuthGuard` 적용
-- `/me/reservations`
-  - 내 예약 목록 조회
-  - 예약 상태별 표시: `HOLD`, `RESERVED`, `EXPIRED`, `CANCELED`, `REFUNDED`
-  - HOLD 예약 취소 버튼
-  - RESERVED 예약은 환불 플로우로 안내
-- `/me/payments`
-  - 내 결제 목록 조회
-  - 결제 상세 조회 또는 상세 영역
-  - 환불 버튼과 환불 결과 처리
-- 쿼리키 추가
-  - `myReservations`
-  - `myPayments`
-  - `payment`
+- [x] 보호 라우트 그룹 추가
+  - [x] `(protected)/layout.tsx`에서 `AuthGuard` 적용
+- [x] `/me/reservations`
+  - [x] 내 예약 목록 조회
+  - [x] 예약 상태별 표시: `HOLD`, `RESERVED`, `EXPIRED`, `CANCELED`, `REFUNDED`
+  - [x] HOLD 예약 취소 버튼
+  - [x] RESERVED 예약은 결제 내역 환불 플로우로 안내
+- [x] `/me/payments`
+  - [x] 내 결제 목록 조회
+  - [x] 환불 버튼과 환불 결과 처리
+- [x] 쿼리키 추가
+  - [x] `myReservations`
+  - [x] `myPayments`
+
+남은 일:
+
+- 결제 상세 조회 또는 상세 영역
+- 취소/환불 성공 후 관련 목록 invalidate 범위 점검
+- 내 예약/내 결제 화면 E2E 테스트
 
 학습/포트폴리오 포인트:
 
@@ -263,6 +268,13 @@
 - 좌석 상태 polling이 트래픽을 키우지 않는지
 - 대량 좌석 렌더링 시 SVG/Canvas 전환 필요 여부
 - 장애 상황에서 사용자에게 재시도 가능한 상태와 불가능한 상태를 명확히 보여주는지
+
+## 하면 좋은 것
+
+- 환불 응답에 `scheduleId` 또는 `scheduleSeatId`를 포함하는 방안 검토
+  - 현재 프론트는 환불 후 내 결제/내 예약 목록과 함께 캐시에 올라온 좌석맵 쿼리를 넓게 무효화한다.
+  - 환불 응답에서 어떤 회차의 좌석이 환불됐는지 알 수 있으면 `queryKeys.seats(scheduleId)`만 정확히 무효화할 수 있다.
+  - 지금 규모에서는 우선순위가 낮고, 관리자/결제 응답 DTO를 다시 볼 때 함께 검토한다.
 
 ## 문서와 실제 구현 차이
 

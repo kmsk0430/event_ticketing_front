@@ -3,7 +3,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { queryKeys } from "@/shared/api/query-keys";
+import { isSeatsQuery, queryKeys } from "@/shared/api/query-keys";
 import {
   confirmTossPayment,
   getMyPayments,
@@ -49,6 +49,7 @@ export function useRefundTossPayment() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.myReservations(),
       });
+      void queryClient.invalidateQueries({ predicate: isSeatsQuery });
     },
   });
 }

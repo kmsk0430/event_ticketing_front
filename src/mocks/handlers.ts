@@ -73,6 +73,10 @@ type MockReservation = {
   holdExpiredAt: string;
 };
 
+function getSeatPrice(seatType: SeatResponse["seatType"]) {
+  return seatType === "VIP" ? 150_000 : 90_000;
+}
+
 type MockPayment = {
   paymentId: number;
   reservationId: number;
@@ -134,6 +138,8 @@ function buildSeats(scheduleId: number): SeatResponse[] {
                 ? "HOLD"
                 : "AVAILABLE";
 
+        const seatType = rowIndex <= 1 && section === "C" ? "VIP" : "NORMAL";
+
         return {
           id,
           scheduleId,
@@ -141,8 +147,9 @@ function buildSeats(scheduleId: number): SeatResponse[] {
           y: 74 + rowIndex * 36,
           section,
           rowName,
-          seatNumber: seatIndex + 1,
-          seatType: rowIndex <= 1 && section === "C" ? "VIP" : "NORMAL",
+          seatNumber: String(seatIndex + 1),
+          seatType,
+          price: getSeatPrice(seatType),
           status,
         };
       }),
@@ -172,19 +179,23 @@ function seatDisplay(scheduleId: number, scheduleSeatId: number) {
   const event = schedule
     ? SAMPLE_EVENTS.find((item) => item.id === schedule.eventId)
     : undefined;
-  const seat = buildSeats(scheduleId).find((item) => item.id === scheduleSeatId);
+  const seat = buildSeats(scheduleId).find(
+    (item) => item.id === scheduleSeatId,
+  );
 
   return {
     scheduleStartsAt: schedule?.startsAt ?? null,
     eventTitle: event?.title ?? null,
     section: seat?.section ?? null,
     rowName: seat?.rowName ?? null,
-    seatNumber: seat ? String(seat.seatNumber) : null,
+    seatNumber: seat?.seatNumber ?? null,
     seatType: seat?.seatType ?? null,
   };
 }
 
-function toReservationSummary(reservation: MockReservation): ReservationSummary {
+function toReservationSummary(
+  reservation: MockReservation,
+): ReservationSummary {
   return {
     id: reservation.id,
     status: reservation.status,
@@ -339,12 +350,18 @@ export const handlers = [
     const body = (await request.json()) as PaymentReadyRequest;
     const existing = readyPayments.get(body.reservationId);
     if (existing) return ok(existing);
+    const reservation = reservations.get(body.reservationId);
+    const seat = reservation
+      ? buildSeats(reservation.scheduleId).find(
+          (item) => item.id === reservation.scheduleSeatId,
+        )
+      : undefined;
 
     const payment: PaymentReadyResponse = {
       paymentId: paymentSequence,
       reservationId: body.reservationId,
       orderId: `reservation-${body.reservationId}-order`,
-      amount: 10000,
+      amount: seat?.price ?? 10000,
       status: "READY",
       clientKey: TOSS_CLIENT_KEY,
       orderName: `Reservation ${body.reservationId}`,
@@ -422,7 +439,9 @@ export const handlers = [
     const page = Number(url.searchParams.get("page") ?? 0);
     const size = Number(url.searchParams.get("size") ?? 20);
 
-    const items = [...reservations.values()].reverse().map(toReservationSummary);
+    const items = [...reservations.values()]
+      .reverse()
+      .map(toReservationSummary);
     return ok(paginate(items, page, size));
   }),
 

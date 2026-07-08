@@ -251,7 +251,8 @@ export function SeatMap({
                     >
                       <title>
                         {seat.section} {seat.rowName}열 {seat.seatNumber}번 ·{" "}
-                        {seat.seatType} · {getStatusLabel(seat.status)}
+                        {seat.seatType} · {formatPrice(seat.price)} ·{" "}
+                        {getStatusLabel(seat.status)}
                       </title>
                     </rect>
                     <text
@@ -282,6 +283,9 @@ export function SeatMap({
               {selectedSeat.seatNumber}번
             </p>
             <p className="mt-1 text-indigo-700">{selectedSeat.seatType}</p>
+            <p className="mt-2 text-base font-bold text-indigo-950">
+              {formatPrice(selectedSeat.price)}
+            </p>
           </div>
         ) : (
           <p className="mt-3 text-sm text-zinc-500">선택된 좌석이 없습니다.</p>
@@ -356,6 +360,10 @@ function formatRemainingTime(remainingMs: number) {
   const seconds = totalSeconds % 60;
 
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+function formatPrice(price: number) {
+  return `${price.toLocaleString("ko-KR")}원`;
 }
 
 function getHoldErrorMessage(error: unknown) {
