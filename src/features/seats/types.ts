@@ -9,7 +9,8 @@ export type SeatResponse = {
   y: number;
   section: string;
   rowName: string;
-  seatNumber: number;
+  seatNumber: string;
   seatType: SeatType;
+  price: number;
   status: SeatStatus;
 };

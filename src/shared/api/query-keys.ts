@@ -11,3 +11,7 @@ export const queryKeys = {
   myPayments: () => ["payments", "me"] as const,
   payment: (paymentId: number) => ["payments", paymentId] as const,
 };
+
+export function isSeatsQuery(query: { queryKey: readonly unknown[] }) {
+  return query.queryKey[0] === "schedules" && query.queryKey[2] === "seats";
+}
