@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ApiError } from "@/shared/api/api-client";
 import { useAuth } from "@/features/auth/use-auth";
+import { safeAuthRedirect, withNext } from "@/features/auth/redirect";
 
 const loginSchema = z.object({
   loginId: z.string().trim().min(1, "아이디를 입력하세요."),
@@ -15,10 +16,6 @@ const loginSchema = z.object({
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
-
-function safeDestination(next: string) {
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/events";
-}
 
 export function LoginForm({ next }: { next: string }) {
   const router = useRouter();
@@ -33,13 +30,13 @@ export function LoginForm({ next }: { next: string }) {
   });
 
   useEffect(() => {
-    if (isAuthenticated) router.replace(safeDestination(next));
+    if (isAuthenticated) router.replace(safeAuthRedirect(next));
   }, [isAuthenticated, next, router]);
 
   const submit = handleSubmit(async (values) => {
     try {
       await login(values);
-      router.replace(safeDestination(next));
+      router.replace(safeAuthRedirect(next));
     } catch {
       // useMutation의 loginError를 폼 안에 표시한다.
     }
@@ -97,7 +94,10 @@ export function LoginForm({ next }: { next: string }) {
 
       <p className="text-center text-sm text-zinc-500">
         처음이신가요?{" "}
-        <Link href="/signup" className="font-semibold text-indigo-600">
+        <Link
+          href={withNext("/signup", next)}
+          className="font-semibold text-indigo-600"
+        >
           회원가입
         </Link>
       </p>

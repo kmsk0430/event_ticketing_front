@@ -8,6 +8,7 @@ import { forwardRef, type InputHTMLAttributes } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { login, signup } from "@/features/auth/api";
+import { safeAuthRedirect, withNext } from "@/features/auth/redirect";
 import { ApiError } from "@/shared/api/api-client";
 import { useAuthStore } from "@/stores/auth-store";
 
@@ -20,7 +21,7 @@ const signupSchema = z.object({
 
 type SignupFormValues = z.infer<typeof signupSchema>;
 
-export function SignupForm() {
+export function SignupForm({ next }: { next: string }) {
   const router = useRouter();
   const {
     register,
@@ -43,7 +44,7 @@ export function SignupForm() {
     },
     onSuccess: ({ accessToken }) => {
       useAuthStore.getState().setAuth(accessToken);
-      router.replace("/events");
+      router.replace(safeAuthRedirect(next));
     },
   });
 
@@ -99,7 +100,10 @@ export function SignupForm() {
 
       <p className="text-center text-sm text-zinc-500">
         이미 계정이 있나요?{" "}
-        <Link href="/login" className="font-semibold text-indigo-600">
+        <Link
+          href={withNext("/login", next)}
+          className="font-semibold text-indigo-600"
+        >
           로그인
         </Link>
       </p>
@@ -112,19 +116,20 @@ type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   error?: string;
 };
 
-const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, error, ...props },
-  ref,
-) {
-  return (
-    <label className="block">
-      <span className="text-sm font-semibold text-zinc-700">{label}</span>
-      <input
-        {...props}
-        ref={ref}
-        className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
-      />
-      {error && <span className="mt-1 block text-xs text-rose-600">{error}</span>}
-    </label>
-  );
-});
+const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
+  function TextField({ label, error, ...props }, ref) {
+    return (
+      <label className="block">
+        <span className="text-sm font-semibold text-zinc-700">{label}</span>
+        <input
+          {...props}
+          ref={ref}
+          className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+        />
+        {error && (
+          <span className="mt-1 block text-xs text-rose-600">{error}</span>
+        )}
+      </label>
+    );
+  },
+);

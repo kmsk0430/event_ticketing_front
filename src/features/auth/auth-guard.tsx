@@ -19,7 +19,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   if (status !== "authenticated") {
     return (
       <main className="mx-auto w-full max-w-5xl px-6 py-20 text-sm text-zinc-500">
-        로그인 상태를 확인하고 있습니다.
+        세션을 확인하고 있습니다.
       </main>
     );
   }
