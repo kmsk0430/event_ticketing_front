@@ -14,12 +14,18 @@ import type {
   PaymentReadyRequest,
   PaymentReadyResponse,
   PaymentResponse,
+  PaymentStatus,
+  PaymentSummary,
 } from "@/features/payments/types";
 import type {
   HoldReservationRequest,
   HoldReservationResponse,
+  ReservationResponse,
+  ReservationStatus,
+  ReservationSummary,
 } from "@/features/reservations/types";
 import type { SeatResponse } from "@/features/seats/types";
+import type { PageResponse } from "@/shared/api/types";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api";
@@ -58,11 +64,33 @@ const SAMPLE_SCHEDULES: EventScheduleResponse[] = SAMPLE_EVENTS.flatMap(
   },
 );
 
+type MockReservation = {
+  id: number;
+  memberId: number;
+  scheduleId: number;
+  scheduleSeatId: number;
+  status: ReservationStatus;
+  holdExpiredAt: string;
+};
+
+type MockPayment = {
+  paymentId: number;
+  reservationId: number;
+  orderId: string;
+  paymentKey: string;
+  amount: number;
+  status: PaymentStatus;
+};
+
 const heldSeats = new Map<
   number,
   { reservationId: number; holdExpiredAt: string }
 >();
+const reservedSeats = new Set<number>();
 const readyPayments = new Map<number, PaymentReadyResponse>();
+// 내 예약/내 결제 목록용 레지스트리. 삽입 순서를 유지하므로 최신순은 역순으로 낸다.
+const reservations = new Map<number, MockReservation>();
+const payments = new Map<number, MockPayment>();
 let reservationSequence = 1;
 let paymentSequence = 2000;
 let mockSessionActive = false;
@@ -72,6 +100,10 @@ function deleteExpiredHolds() {
   for (const [scheduleSeatId, hold] of heldSeats) {
     if (new Date(hold.holdExpiredAt).getTime() <= now) {
       heldSeats.delete(scheduleSeatId);
+      const reservation = reservations.get(hold.reservationId);
+      if (reservation && reservation.status === "HOLD") {
+        reservation.status = "EXPIRED";
+      }
     }
   }
 }
@@ -92,13 +124,15 @@ function buildSeats(scheduleId: number): SeatResponse[] {
           seatIndex +
           1;
         const statusSeed = rowIndex * 13 + sectionIndex * 7 + seatIndex;
-        const status = heldSeats.has(id)
-          ? "HOLD"
-          : statusSeed % 17 === 0
-            ? "RESERVED"
-            : statusSeed % 11 === 0
-              ? "HOLD"
-              : "AVAILABLE";
+        const status = reservedSeats.has(id)
+          ? "RESERVED"
+          : heldSeats.has(id)
+            ? "HOLD"
+            : statusSeed % 17 === 0
+              ? "RESERVED"
+              : statusSeed % 11 === 0
+                ? "HOLD"
+                : "AVAILABLE";
 
         return {
           id,
@@ -130,6 +164,71 @@ function fail(status: number, code: string, message: string) {
     },
     { status },
   );
+}
+
+// 예약이 가리키는 회차/이벤트/좌석을 조합해 표시 정보를 만든다(백엔드 요약 응답 형태).
+function seatDisplay(scheduleId: number, scheduleSeatId: number) {
+  const schedule = SAMPLE_SCHEDULES.find((item) => item.id === scheduleId);
+  const event = schedule
+    ? SAMPLE_EVENTS.find((item) => item.id === schedule.eventId)
+    : undefined;
+  const seat = buildSeats(scheduleId).find((item) => item.id === scheduleSeatId);
+
+  return {
+    scheduleStartsAt: schedule?.startsAt ?? null,
+    eventTitle: event?.title ?? null,
+    section: seat?.section ?? null,
+    rowName: seat?.rowName ?? null,
+    seatNumber: seat ? String(seat.seatNumber) : null,
+    seatType: seat?.seatType ?? null,
+  };
+}
+
+function toReservationSummary(reservation: MockReservation): ReservationSummary {
+  return {
+    id: reservation.id,
+    status: reservation.status,
+    holdExpiredAt: reservation.holdExpiredAt,
+    scheduleId: reservation.scheduleId,
+    scheduleSeatId: reservation.scheduleSeatId,
+    ...seatDisplay(reservation.scheduleId, reservation.scheduleSeatId),
+  };
+}
+
+function toPaymentSummary(payment: MockPayment): PaymentSummary {
+  const reservation = reservations.get(payment.reservationId);
+  const display = reservation
+    ? seatDisplay(reservation.scheduleId, reservation.scheduleSeatId)
+    : {
+        scheduleStartsAt: null,
+        eventTitle: null,
+        section: null,
+        rowName: null,
+        seatNumber: null,
+        seatType: null,
+      };
+
+  return {
+    paymentId: payment.paymentId,
+    reservationId: payment.reservationId,
+    orderId: payment.orderId,
+    amount: payment.amount,
+    status: payment.status,
+    provider: "TOSS",
+    ...display,
+  };
+}
+
+function paginate<T>(items: T[], page: number, size: number): PageResponse<T> {
+  const start = page * size;
+  return {
+    content: items.slice(start, start + size),
+    page,
+    size,
+    totalElements: items.length,
+    totalPages: Math.max(1, Math.ceil(items.length / size)),
+    hasNext: start + size < items.length,
+  };
 }
 
 export const handlers = [
@@ -226,6 +325,7 @@ export const handlers = [
       reservationId: reservation.id,
       holdExpiredAt,
     });
+    reservations.set(reservation.id, { ...reservation });
 
     return ok(reservation);
   }),
@@ -254,6 +354,14 @@ export const handlers = [
 
     paymentSequence += 1;
     readyPayments.set(body.reservationId, payment);
+    payments.set(payment.paymentId, {
+      paymentId: payment.paymentId,
+      reservationId: payment.reservationId,
+      orderId: payment.orderId,
+      paymentKey: "",
+      amount: payment.amount,
+      status: "READY",
+    });
 
     return ok(payment);
   }),
@@ -287,6 +395,111 @@ export const handlers = [
       provider: "TOSS",
     };
 
+    const registeredPayment = payments.get(payment.paymentId);
+    if (registeredPayment) {
+      registeredPayment.status = "APPROVED";
+      registeredPayment.paymentKey = body.paymentKey;
+    }
+
+    const reservation = reservations.get(payment.reservationId);
+    if (reservation) {
+      reservation.status = "RESERVED";
+      heldSeats.delete(reservation.scheduleSeatId);
+      reservedSeats.add(reservation.scheduleSeatId);
+    }
+
+    return ok(response);
+  }),
+
+  http.get(`${API_BASE_URL}/reservations/me`, ({ request }) => {
+    const authorization = request.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      return fail(401, "401", "Authentication is required.");
+    }
+
+    deleteExpiredHolds();
+    const url = new URL(request.url);
+    const page = Number(url.searchParams.get("page") ?? 0);
+    const size = Number(url.searchParams.get("size") ?? 20);
+
+    const items = [...reservations.values()].reverse().map(toReservationSummary);
+    return ok(paginate(items, page, size));
+  }),
+
+  http.patch(
+    `${API_BASE_URL}/reservations/:id/cancel`,
+    ({ request, params }) => {
+      const authorization = request.headers.get("Authorization");
+      if (!authorization?.startsWith("Bearer ")) {
+        return fail(401, "401", "Authentication is required.");
+      }
+
+      const reservation = reservations.get(Number(params.id));
+      if (!reservation) {
+        return fail(400, "400", "Reservation not found.");
+      }
+      if (reservation.status !== "HOLD") {
+        return fail(409, "409", "Only hold reservation can be canceled.");
+      }
+
+      reservation.status = "CANCELED";
+      heldSeats.delete(reservation.scheduleSeatId);
+
+      const response: ReservationResponse = { ...reservation };
+      return ok(response);
+    },
+  ),
+
+  http.get(`${API_BASE_URL}/payments/me`, ({ request }) => {
+    const authorization = request.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      return fail(401, "401", "Authentication is required.");
+    }
+
+    const url = new URL(request.url);
+    const page = Number(url.searchParams.get("page") ?? 0);
+    const size = Number(url.searchParams.get("size") ?? 20);
+
+    const items = [...payments.values()].reverse().map(toPaymentSummary);
+    return ok(paginate(items, page, size));
+  }),
+
+  http.post(`${API_BASE_URL}/payments/toss/refund`, async ({ request }) => {
+    const authorization = request.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      return fail(401, "401", "Authentication is required.");
+    }
+
+    const body = (await request.json()) as { reservationId: number };
+    const reservation = reservations.get(body.reservationId);
+    if (!reservation) {
+      return fail(400, "400", "Reservation not found.");
+    }
+    if (reservation.status !== "RESERVED") {
+      return fail(409, "409", "Only reserved reservation can be refunded.");
+    }
+
+    const payment = [...payments.values()].find(
+      (item) =>
+        item.reservationId === body.reservationId && item.status === "APPROVED",
+    );
+    if (!payment) {
+      return fail(409, "409", "Approved payment not found.");
+    }
+
+    payment.status = "CANCELED";
+    reservation.status = "REFUNDED";
+    reservedSeats.delete(reservation.scheduleSeatId);
+
+    const response: PaymentResponse = {
+      paymentId: payment.paymentId,
+      reservationId: payment.reservationId,
+      orderId: payment.orderId,
+      paymentKey: payment.paymentKey,
+      amount: payment.amount,
+      status: "CANCELED",
+      provider: "TOSS",
+    };
     return ok(response);
   }),
 

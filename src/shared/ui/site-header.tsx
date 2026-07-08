@@ -31,20 +31,34 @@ export function SiteHeader() {
           </Link>
           {status !== "loading" && status !== "idle" && (
             <>
-              <span className="text-zinc-300">·</span>
               {isAuthenticated ? (
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={isLoggingOut}
-                  className="hover:text-zinc-900 disabled:opacity-50"
-                >
-                  {isLoggingOut ? "로그아웃 중…" : "로그아웃"}
-                </button>
+                <>
+                  <Link
+                    href="/me/reservations"
+                    className="hover:text-zinc-900"
+                  >
+                    내 예약
+                  </Link>
+                  <Link href="/me/payments" className="hover:text-zinc-900">
+                    내 결제
+                  </Link>
+                  <span className="text-zinc-300">·</span>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    className="hover:text-zinc-900 disabled:opacity-50"
+                  >
+                    {isLoggingOut ? "로그아웃 중…" : "로그아웃"}
+                  </button>
+                </>
               ) : (
-                <Link href="/login" className="hover:text-zinc-900">
-                  로그인
-                </Link>
+                <>
+                  <span className="text-zinc-300">·</span>
+                  <Link href="/login" className="hover:text-zinc-900">
+                    로그인
+                  </Link>
+                </>
               )}
             </>
           )}

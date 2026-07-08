@@ -55,12 +55,20 @@ export function TossSuccessClient({
           </div>
         ) : null}
 
-        <Link
-          href="/events"
-          className="mt-5 inline-flex rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-bold text-zinc-700 hover:bg-zinc-50"
-        >
-          이벤트로 돌아가기
-        </Link>
+        <div className="mt-5 flex gap-2">
+          <Link
+            href="/me/reservations"
+            className="inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"
+          >
+            내 예약 보기
+          </Link>
+          <Link
+            href="/events"
+            className="inline-flex rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-bold text-zinc-700 hover:bg-zinc-50"
+          >
+            이벤트로 돌아가기
+          </Link>
+        </div>
       </section>
     </main>
   );
