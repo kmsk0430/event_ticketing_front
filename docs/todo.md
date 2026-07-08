@@ -1,0 +1,272 @@
+# Event Ticketing Frontend TODO
+
+이 문서는 현재 프론트엔드 구현 상태와 다음에 만들어야 할 작업을 정리한다.
+기준일: 2026-07-03
+
+관련 설계 문서:
+
+- `docs/ui-design.md`: 화면 플로우, 좌석맵, 인증/데이터 아키텍처
+- `docs/architecture.md`: App Router 구조, API 클라이언트, 인증 재발급 흐름
+- `docs/mockups/`: 반응형 플로우와 좌표 기반 좌석맵 시안
+
+## 현재 구현 상태
+
+### 완료
+
+- 프로젝트 기본 구조
+  - Next.js App Router, React, TypeScript, Tailwind CSS 4 기반
+  - TanStack Query 전역 Provider 구성
+  - MSW 개발 목업 조건부 활성화
+  - 프론트 기본 포트 `3001`, 백엔드 기본 API `http://localhost:8080/api`
+
+- 공용 API 계층
+  - `apiClient`: 공통 `ApiResponse` unwrap, `credentials: include`, Bearer 토큰 선택 주입
+  - `authedClient`: 401 발생 시 access token 재발급 후 1회 재시도
+  - 401 동시 발생 시 재발급 요청 dedupe 테스트 있음
+  - `queryKeys`: events, schedules, seats 키 정의
+
+- 인증 기초
+  - 로그인 API, 회원가입 API, 로그아웃 API
+  - access token을 Zustand 메모리 store에 저장
+  - 앱 부팅 시 refresh cookie 기반 세션 복구 시도
+  - 로그인/회원가입 화면 구현
+  - `AuthGuard` 기본 구조 구현
+
+- 이벤트 조회
+  - `/events`: 이벤트 목록, 제목 검색, 페이징
+  - `/events/[eventId]`: 이벤트 상세, 회차 목록, 첫 회차 자동 선택
+  - 공개 조회 API 훅: 이벤트 목록, 이벤트 상세, 회차 목록
+  - MSW 이벤트/회차 목업 데이터
+
+- 좌석 조회/선택
+  - 회차별 좌석 조회 API
+  - 좌표 기반 SVG 좌석맵
+  - 좌석 상태별 색상 표시: `AVAILABLE`, `HOLD`, `RESERVED`
+  - 좌석 타입 표시: `VIP`, `NORMAL`
+  - 확대/축소, 드래그 팬, 선택 좌석 표시
+  - 선택 좌석 Zustand store 및 단위 테스트
+
+- 테스트
+  - API client 단위 테스트
+  - authed client 401 재발급/동시성 단위 테스트
+  - auth store 단위 테스트
+  - seat selection store 단위 테스트
+  - 홈 화면 Playwright smoke 테스트
+
+### 부분 구현
+
+- 인증 사용자 상태
+  - `AuthUser` 타입과 store 필드는 있으나 로그인 응답에서 사용자 정보가 채워지지 않는다.
+  - 현재는 access token 존재 여부 중심으로 인증 상태를 판단한다.
+
+- 보호 라우트
+  - `AuthGuard`는 있으나 `(protected)` 라우트 그룹과 마이페이지/체크아웃 화면이 아직 없다.
+
+- 좌석 선택
+  - 화면에서 좌석 하나를 선택할 수는 있다.
+  - 서버 선점 요청(`POST /reservations/hold`)과 연결되었다.
+  - 선점 성공 후 예약 ID와 남은 시간을 표시한다.
+  - 선점 만료 시 선택 상태를 비우고 좌석 목록을 다시 조회한다.
+  - 아직 결제/checkout 화면으로 이어지지는 않는다.
+
+- MSW
+  - 인증, 이벤트, 회차, 좌석 조회, 예약 선점 목업은 있다.
+  - 결제, 마이페이지, 취소/환불 목업은 없다.
+
+## 다음 구현 우선순위
+
+### 1. 좌석 선점 흐름
+
+위험도: H
+
+해야 할 일:
+
+- [x] `features/reservations` 추가
+  - [x] `types.ts`: 예약 상태, 선점 요청/응답 타입
+  - [x] `api.ts`: `POST /reservations/hold`
+  - [x] `queries.ts`: 선점 mutation
+  - 요청 body는 백엔드 REST Docs 기준 `{ scheduleId, scheduleSeatId }`를 사용한다.
+- [x] 좌석맵 사이드 패널에 선점 CTA 추가
+  - [x] 선택 좌석이 없으면 비활성화
+  - [x] 인증이 없으면 로그인으로 유도
+  - [x] 선점 성공 시 예약 ID와 `holdExpiredAt` 저장
+- [x] 홀드 타이머 구현
+  - [x] 서버 응답의 `holdExpiredAt` 기준으로 남은 시간 표시
+  - [x] 만료 시 선택/선점 상태 초기화
+  - [x] 좌석 쿼리 invalidate
+- [x] 409 처리
+  - [x] 이미 선점/예약된 좌석이면 메시지를 보여주고 좌석을 다시 조회
+  - 실패율과 실패 사유를 나중에 설명할 수 있게 사용자 메시지와 개발 로그를 구분
+- [x] MSW 목업 추가
+  - [x] 정상 선점
+  - [x] 이미 선점된 좌석 409
+  - [x] 인증 누락 401
+- [x] 결제 준비 화면과 연결
+  - 선점 성공 후 `/checkout/[reservationId]`로 이동한다.
+  - checkout에서 `POST /payments/toss/ready`를 호출해 결제 정보를 만든다.
+
+학습/포트폴리오 포인트:
+
+- 프론트의 좌석 선택은 임시 UI 상태이고, 실제 소유권은 선점 API 성공 이후에만 생긴다.
+- 트래픽이 몰릴 때 같은 좌석을 여러 사용자가 누를 수 있으므로 409를 정상적인 비즈니스 실패로 다뤄야 한다.
+- Redis/DB 락/조건부 업데이트 비교는 백엔드에서 일어나지만, 프론트는 실패 응답을 최신 좌석 상태로 복구하는 역할을 맡는다.
+
+### 2. 결제 준비 및 Toss 결제 콜백
+
+위험도: H
+
+해야 할 일:
+
+- [x] `features/payments` 추가
+  - [x] `POST /payments/toss/ready`
+  - [x] `POST /payments/toss/confirm`
+  - [ ] `POST /payments/toss/refund`
+  - [x] 결제 상태 타입 정의
+- [x] checkout 라우트 추가
+  - [x] `/checkout/[reservationId]`
+  - [x] 선점된 예약의 결제 금액/주문 요약 표시
+  - [x] Toss SDK 결제창 호출
+- [x] Toss 콜백 라우트 추가
+  - [x] `/payments/toss/success`
+  - [x] `/payments/toss/fail`
+  - [x] success query의 `paymentKey`, `orderId`, `amount` 검증 후 confirm 호출
+- [ ] 결제 성공 후 이동
+  - 현재는 완료 결과를 보여주고 `/events`로 돌아갈 수 있다.
+  - `/me/reservations` 구현 후 결제 완료 시 내 예약으로 이동한다.
+- [x] 결제 실패/취소 처리
+  - failUrl에서 `code`, `message`, `orderId`를 표시한다.
+  - Toss 결제창 열기 실패 메시지를 checkout에 표시한다.
+- [ ] 실 Toss 결제위젯 수동 검증
+  - 테스트 clientKey는 결제위젯 키(`test_gck_...`)를 사용한다.
+  - 백엔드 successUrl/failUrl 포트 설정을 실제 로컬 포트 `3001`과 맞춰 확인한다.
+  - 실제 결제창 redirect 후 refresh cookie 기반 reissue가 정상 동작하는지 확인한다.
+
+학습/포트폴리오 포인트:
+
+- 선점과 결제는 하나의 긴 트랜잭션처럼 보이지만 실제로는 여러 HTTP 요청과 외부 결제창으로 나뉜다.
+- 프론트는 중복 confirm, 금액 불일치, 사용자의 결제 이탈을 고려해야 한다.
+- 실서비스라면 결제 최종 정합성은 프론트가 아니라 백엔드 confirm과 Toss 검증 결과를 기준으로 해야 한다.
+
+### 3. 내 예약/내 결제 화면
+
+위험도: M
+
+해야 할 일:
+
+- 보호 라우트 그룹 추가
+  - `(protected)/layout.tsx`에서 `AuthGuard` 적용
+- `/me/reservations`
+  - 내 예약 목록 조회
+  - 예약 상태별 표시: `HOLD`, `RESERVED`, `EXPIRED`, `CANCELED`, `REFUNDED`
+  - HOLD 예약 취소 버튼
+  - RESERVED 예약은 환불 플로우로 안내
+- `/me/payments`
+  - 내 결제 목록 조회
+  - 결제 상세 조회 또는 상세 영역
+  - 환불 버튼과 환불 결과 처리
+- 쿼리키 추가
+  - `myReservations`
+  - `myPayments`
+  - `payment`
+
+학습/포트폴리오 포인트:
+
+- 취소와 환불은 같은 "예약 취소"처럼 보이지만 상태 전이와 API가 다르다.
+- HOLD는 결제 전 선점 해제이고, RESERVED는 결제 승인 후 환불이다.
+
+### 4. 회원/인증 UX 보강
+
+위험도: M
+
+해야 할 일:
+
+- 로그인 성공 후 이전 페이지 또는 이벤트 목록으로 이동
+- 로그아웃 후 인증 상태와 캐시 정리
+- 회원 정보 조회 API가 있다면 부팅 복구 후 사용자 정보 채우기
+- 로그인/회원가입 폼의 에러 메시지와 검증 메시지 정리
+- 보호 페이지 접근 시 세션 복구 중 loading 상태 표시
+
+학습/포트폴리오 포인트:
+
+- access token을 localStorage에 저장하지 않고 메모리에만 두는 이유를 설명할 수 있어야 한다.
+- 새로고침 후 access token이 사라지는 문제는 refresh cookie 기반 reissue로 복구한다.
+
+### 5. 좌석맵 품질 보강
+
+위험도: M
+
+해야 할 일:
+
+- 좌석맵 viewBox 경계값을 백엔드 응답 또는 템플릿 메타데이터로 받는 방안 협의
+- 좌석 수가 많을 때 성능 확인
+  - SVG 노드 수 증가
+  - hover/title 비용
+  - 모바일 드래그/확대 UX
+- 좌석 선택 가능 영역 접근성 보강
+  - 키보드 선택
+  - 선택 좌석 aria 상태
+- 좌석 상태 polling 정책 조정
+  - 현재 QueryClient 전역 `refetchOnWindowFocus: false`
+  - 좌석 조회는 별도 `refetchOnWindowFocus: true`와 짧은 interval 고려
+
+학습/포트폴리오 포인트:
+
+- 좌석 좌표를 그대로 SVG에 매핑하면 웹/모바일 배치가 동일하게 유지된다.
+- 큰 공연장에서는 전체 좌석을 한 번에 그리는 방식보다 구역 선택 후 좌석 선택으로 나누는 편이 낫다.
+
+### 6. 테스트와 검증 보강
+
+위험도: M
+
+해야 할 일:
+
+- reservation hold mutation 테스트
+  - 성공 시 예약 정보 저장
+  - 409 시 좌석 refetch
+  - 401 시 로그인 유도
+- 결제 콜백 테스트
+  - success query 누락
+  - confirm 성공
+  - confirm 실패
+- 이벤트/좌석 E2E 테스트
+  - 이벤트 목록 진입
+  - 이벤트 상세 진입
+  - 회차 선택
+  - 좌석 선택
+- 보호 라우트 E2E 테스트
+  - 비로그인 접근 시 로그인 이동
+  - 로그인 후 접근 허용
+- MSW handler를 실제 화면 플로우 기준으로 확장
+
+학습/포트폴리오 포인트:
+
+- 테스트는 "성공한다"보다 "실패했을 때 좌석 상태를 복구한다"를 검증해야 가치가 크다.
+- 동시성 문제 자체는 백엔드 테스트/k6가 중심이지만, 프론트는 409와 만료 UX를 회귀 없이 처리해야 한다.
+
+## 작은 프로젝트 기준 구현 순서
+
+1. `features/reservations`와 선점 버튼을 만든다.
+2. 선점 성공 후 홀드 타이머와 checkout 이동을 붙인다.
+3. Toss ready/success/fail 최소 플로우를 구현한다.
+4. 내 예약 목록을 만든다.
+5. 예약 취소와 환불을 붙인다.
+6. E2E를 홈 smoke에서 실제 예매 플로우 중심으로 늘린다.
+
+이 순서는 화면에서 사용자가 실제로 "이벤트 선택 → 좌석 선택 → 선점 → 결제"를 한 번 통과할 수 있게 만드는 데 초점을 둔다.
+
+## 큰 프로젝트/실서비스라면 추가로 볼 것
+
+- 예약/결제 상태 전이가 idempotent한지
+- Toss confirm 중복 호출 방지
+- 선점 만료와 결제 성공이 경합할 때 백엔드 정책이 명확한지
+- refresh token 쿠키의 `SameSite`, `Secure`, path, domain 설정
+- 좌석 상태 polling이 트래픽을 키우지 않는지
+- 대량 좌석 렌더링 시 SVG/Canvas 전환 필요 여부
+- 장애 상황에서 사용자에게 재시도 가능한 상태와 불가능한 상태를 명확히 보여주는지
+
+## 문서와 실제 구현 차이
+
+- `docs/architecture.md`와 `docs/ui-design.md`의 완료 체크는 대체로 현재 코드와 맞다.
+- 다만 예약/결제/마이페이지는 아직 코드가 없으므로 다음 구현의 중심이다.
+- README의 현재 구현 화면 목록은 실제 라우트와 일치한다.
+- `docs/portfolio.md`는 개인 정리용 문서라 커밋 대상에서 제외해야 한다.
