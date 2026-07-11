@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import {
+  formatInstallment,
+  formatPaymentMethodLabel,
+} from "@/features/payments/format";
 import { useConfirmTossPayment } from "@/features/payments/queries";
+import type { PaymentResponse } from "@/features/payments/types";
 
 export function TossSuccessClient({
   paymentKey,
@@ -45,14 +50,7 @@ export function TossSuccessClient({
             }
           />
         ) : confirmMutation.data ? (
-          <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-            <p className="font-bold text-emerald-950">결제가 완료되었습니다.</p>
-            <p className="mt-2">예약 #{confirmMutation.data.reservationId}</p>
-            <p className="mt-1">
-              {confirmMutation.data.amount.toLocaleString("ko-KR")}원 ·{" "}
-              {confirmMutation.data.status}
-            </p>
-          </div>
+          <PaymentResult payment={confirmMutation.data} />
         ) : null}
 
         <div className="mt-5 flex gap-2">
@@ -71,6 +69,37 @@ export function TossSuccessClient({
         </div>
       </section>
     </main>
+  );
+}
+
+function PaymentResult({ payment }: { payment: PaymentResponse }) {
+  const methodLabel = formatPaymentMethodLabel(payment);
+
+  return (
+    <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+      <p className="font-bold text-emerald-950">결제가 완료되었습니다.</p>
+      <p className="mt-2">예약 #{payment.reservationId}</p>
+      <p className="mt-1">
+        {payment.amount.toLocaleString("ko-KR")}원 · {payment.status}
+      </p>
+      {methodLabel ? <p className="mt-1">{methodLabel}</p> : null}
+      {payment.cardNumber ? (
+        <p className="mt-1">카드번호 {payment.cardNumber}</p>
+      ) : null}
+      {payment.method === "카드" ? (
+        <p className="mt-1">{formatInstallment(payment.installmentPlanMonths)}</p>
+      ) : null}
+      {payment.receiptUrl ? (
+        <a
+          href={payment.receiptUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-2 inline-block font-semibold text-emerald-900 underline"
+        >
+          영수증 보기
+        </a>
+      ) : null}
+    </div>
   );
 }
 

@@ -206,6 +206,21 @@ function toReservationSummary(
   };
 }
 
+// 목 결제 수단 스냅샷. 새 카드 정보 UI가 mock 모드에서도 보이도록 카드 결제 한 건을 가정한다.
+const MOCK_CARD = {
+  method: "카드",
+  cardIssuerCode: "61",
+  cardIssuerName: "현대카드",
+  cardAcquirerCode: "31",
+  cardAcquirerName: "BC카드",
+  cardNumber: "123456******7890",
+  cardType: "신용",
+  installmentPlanMonths: 0,
+  receiptUrl: "https://dashboard.tosspayments.com/receipt/mock",
+  approvedAt: "2026-07-11T10:00:00+09:00",
+  easyPayProvider: null,
+};
+
 function toPaymentSummary(payment: MockPayment): PaymentSummary {
   const reservation = reservations.get(payment.reservationId);
   const display = reservation
@@ -227,6 +242,11 @@ function toPaymentSummary(payment: MockPayment): PaymentSummary {
     status: payment.status,
     provider: "TOSS",
     ...display,
+    method: MOCK_CARD.method,
+    cardIssuerCode: MOCK_CARD.cardIssuerCode,
+    cardIssuerName: MOCK_CARD.cardIssuerName,
+    cardType: MOCK_CARD.cardType,
+    easyPayProvider: MOCK_CARD.easyPayProvider,
   };
 }
 
@@ -410,6 +430,7 @@ export const handlers = [
       amount: payment.amount,
       status: "APPROVED",
       provider: "TOSS",
+      ...MOCK_CARD,
     };
 
     const registeredPayment = payments.get(payment.paymentId);
@@ -518,6 +539,7 @@ export const handlers = [
       amount: payment.amount,
       status: "CANCELED",
       provider: "TOSS",
+      ...MOCK_CARD,
     };
     return ok(response);
   }),
