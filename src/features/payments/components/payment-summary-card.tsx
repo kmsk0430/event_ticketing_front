@@ -1,3 +1,4 @@
+import { formatPaymentMethodLabel } from "../format";
 import type { PaymentStatus, PaymentSummary } from "../types";
 
 const STATUS_LABEL: Record<PaymentStatus, { text: string; className: string }> = {
@@ -25,6 +26,7 @@ export function PaymentSummaryCard({
 }) {
   const badge = STATUS_LABEL[payment.status];
   const seatLabel = formatSeat(payment);
+  const methodLabel = formatPaymentMethodLabel(payment);
   const refundable = payment.status === "APPROVED";
 
   return (
@@ -41,6 +43,9 @@ export function PaymentSummaryCard({
           <p className="mt-1 text-sm font-semibold text-zinc-900">
             {payment.amount.toLocaleString("ko-KR")}원
           </p>
+          {methodLabel ? (
+            <p className="mt-0.5 text-xs text-zinc-500">{methodLabel}</p>
+          ) : null}
         </div>
         <span
           className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${badge.className}`}

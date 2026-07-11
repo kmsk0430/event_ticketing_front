@@ -42,6 +42,18 @@ export type PaymentResponse = {
   amount: number;
   status: PaymentStatus;
   provider: PaymentProvider;
+  // 결제 수단 스냅샷. 카드 결제가 아니거나 백엔드가 값을 못 받으면 null로 온다.
+  method: string | null;
+  cardIssuerCode: string | null;
+  cardIssuerName: string | null;
+  cardAcquirerCode: string | null;
+  cardAcquirerName: string | null;
+  cardNumber: string | null;
+  cardType: string | null;
+  installmentPlanMonths: number | null;
+  receiptUrl: string | null;
+  approvedAt: string | null;
+  easyPayProvider: string | null;
 };
 
 // 환불은 결제가 아니라 예약 기준으로 건다.
@@ -64,4 +76,10 @@ export type PaymentSummary = {
   rowName: string | null;
   seatNumber: string | null;
   seatType: SeatType | null;
+  // 목록에서 보여줄 결제 수단 요약. 상세(PaymentResponse)보다 축약된 부분집합이다.
+  method: string | null;
+  cardIssuerCode: string | null;
+  cardIssuerName: string | null;
+  cardType: string | null;
+  easyPayProvider: string | null;
 };
