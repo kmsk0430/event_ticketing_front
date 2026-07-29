@@ -1,6 +1,7 @@
-import { authedClient } from "@/shared/api/authed-client";
+import { authedClient, authedRequest } from "@/shared/api/authed-client";
 import type { PageResponse } from "@/shared/api/types";
 import type {
+  PaymentConfirmOutcome,
   PaymentConfirmRequest,
   PaymentReadyRequest,
   PaymentReadyResponse,
@@ -18,13 +19,20 @@ export function readyTossPayment(
   });
 }
 
-export function confirmTossPayment(
+// 200이면 예약 확정까지 끝났고, 202면 확정이 자동 복구로 넘어간 상태다.
+// 202도 성공 응답이므로 fetch가 예외를 던지지 않는다. 상태를 직접 봐야 구분된다.
+export async function confirmTossPayment(
   body: PaymentConfirmRequest,
-): Promise<PaymentResponse> {
-  return authedClient<PaymentResponse>("/payments/toss/confirm", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+): Promise<PaymentConfirmOutcome> {
+  const { data, httpStatus } = await authedRequest<PaymentResponse>(
+    "/payments/toss/confirm",
+    {
+      method: "POST",
+      body: JSON.stringify(body),
+    },
+  );
+
+  return { payment: data, reservationFinalized: httpStatus === 200 };
 }
 
 // RESERVED 예약과 연결된 APPROVED 결제 환불. 예약 기준으로 요청한다.

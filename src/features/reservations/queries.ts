@@ -1,12 +1,19 @@
+import { useEffect, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/api-client";
 import { queryKeys } from "@/shared/api/query-keys";
-import { cancelReservation, getMyReservations, holdReservation } from "./api";
-import type { HoldReservationRequest } from "./types";
+import {
+  cancelReservation,
+  getMyReservations,
+  getReservation,
+  holdReservation,
+} from "./api";
+import type { HoldReservationRequest, ReservationStatus } from "./types";
 
 export function useHoldReservation(scheduleId: number) {
   const queryClient = useQueryClient();
@@ -26,6 +33,74 @@ export function useHoldReservation(scheduleId: number) {
       }
     },
   });
+}
+
+// 결제 승인이 202로 돌아왔을 때 예약이 RESERVED로 확정되는지 지켜본다.
+//
+// 백엔드 복구 스케줄러는 최대 15분까지 백오프 재시도하고, 상한을 넘기면 사람 개입 대상이 된다.
+// 화면에서 그만큼 기다릴 수 없으므로 제한 시간까지만 폴링하고 이후에는 안내로 넘긴다.
+// 폴링을 멈추는 것이지 실패로 판정하는 것이 아니다. 결제는 이미 승인된 상태다.
+export const RESERVATION_POLL_INTERVAL_MS = 3_000;
+export const RESERVATION_POLL_TIMEOUT_MS = 60_000;
+
+/**
+ * 다음 폴링까지의 간격. 멈춰야 하면 false.
+ *
+ * PAYMENT_PENDING 에 머무는 동안만 다시 묻는다. RESERVED(확정)나 CANCELED/REFUNDED(보상 취소)처럼
+ * 더 변하지 않는 상태가 되면 멈춘다. 제한 시간을 넘겨도 멈추는데, 이는 실패 판정이 아니라
+ * 화면에서 기다리기를 그만두는 것이다.
+ */
+export function nextReservationPollInterval({
+  pollUntilSettled,
+  pollingExpired,
+  status,
+}: {
+  pollUntilSettled: boolean;
+  pollingExpired: boolean;
+  status?: ReservationStatus;
+}): number | false {
+  if (!pollUntilSettled || pollingExpired) return false;
+
+  return status === "PAYMENT_PENDING" ? RESERVATION_POLL_INTERVAL_MS : false;
+}
+
+export function useReservation(
+  reservationId: number | null,
+  { enabled = true, pollUntilSettled = false } = {},
+) {
+  // 만료 플래그 대신 "어느 예약에서 만료됐는지"를 담는다.
+  // 그래야 reservationId가 바뀔 때 effect 안에서 동기적으로 초기화하지 않아도 자연히 리셋된다.
+  const [expiredReservationId, setExpiredReservationId] = useState<
+    number | null
+  >(null);
+
+  useEffect(() => {
+    if (!pollUntilSettled || !enabled || reservationId == null) return;
+
+    const timer = setTimeout(
+      () => setExpiredReservationId(reservationId),
+      RESERVATION_POLL_TIMEOUT_MS,
+    );
+
+    return () => clearTimeout(timer);
+  }, [enabled, pollUntilSettled, reservationId]);
+
+  const pollingExpired =
+    reservationId != null && expiredReservationId === reservationId;
+
+  const query = useQuery({
+    queryKey: queryKeys.reservation(reservationId ?? -1),
+    queryFn: () => getReservation(reservationId as number),
+    enabled: enabled && reservationId != null,
+    refetchInterval: (query) =>
+      nextReservationPollInterval({
+        pollUntilSettled,
+        pollingExpired,
+        status: query.state.data?.status,
+      }),
+  });
+
+  return { ...query, pollingExpired };
 }
 
 export function useMyReservations(size = 20) {

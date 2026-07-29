@@ -34,6 +34,13 @@ export function getMyReservations({
   );
 }
 
+// 예약 단건 조회. 결제 승인이 202로 돌아온 뒤 RESERVED 전환을 확인하는 폴링에 쓴다.
+export function getReservation(
+  reservationId: number,
+): Promise<ReservationResponse> {
+  return authedClient<ReservationResponse>(`/reservations/${reservationId}`);
+}
+
 // HOLD 예약의 결제 전 취소. 요청 body는 없고 갱신된 예약을 돌려받는다.
 export function cancelReservation(
   reservationId: number,

@@ -7,7 +7,11 @@ import {
   formatPaymentMethodLabel,
 } from "@/features/payments/format";
 import { useConfirmTossPayment } from "@/features/payments/queries";
-import type { PaymentResponse } from "@/features/payments/types";
+import type {
+  PaymentConfirmOutcome,
+  PaymentResponse,
+} from "@/features/payments/types";
+import { useReservation } from "@/features/reservations/queries";
 
 export function TossSuccessClient({
   paymentKey,
@@ -50,7 +54,7 @@ export function TossSuccessClient({
             }
           />
         ) : confirmMutation.data ? (
-          <PaymentResult payment={confirmMutation.data} />
+          <ConfirmOutcome outcome={confirmMutation.data} />
         ) : null}
 
         <div className="mt-5 flex gap-2">
@@ -69,6 +73,53 @@ export function TossSuccessClient({
         </div>
       </section>
     </main>
+  );
+}
+
+/**
+ * 결제 승인 결과를 화면 상태로 옮긴다.
+ *
+ * 확정까지 끝났으면(200) 바로 완료를 보여주고, 확정이 자동 복구로 넘어갔으면(202)
+ * 예약이 RESERVED가 될 때까지 폴링한다. 202는 실패가 아니므로 재결제를 유도하지 않는다.
+ */
+function ConfirmOutcome({ outcome }: { outcome: PaymentConfirmOutcome }) {
+  const { payment, reservationFinalized } = outcome;
+  const { data: reservation, pollingExpired } = useReservation(
+    payment.reservationId,
+    { enabled: !reservationFinalized, pollUntilSettled: true },
+  );
+
+  if (reservationFinalized || reservation?.status === "RESERVED") {
+    return <PaymentResult payment={payment} />;
+  }
+
+  // 영구 오류로 보상 취소된 경우. 결제도 함께 취소되므로 환불 안내로 넘긴다.
+  if (reservation?.status === "CANCELED" || reservation?.status === "REFUNDED") {
+    return (
+      <Message
+        tone="error"
+        text="예약 확정에 실패해 결제가 자동으로 취소되었습니다. 결제 내역에서 환불 상태를 확인해 주세요."
+      />
+    );
+  }
+
+  if (pollingExpired) {
+    return (
+      <Message
+        tone="info"
+        text={
+          "결제는 정상 처리되었습니다. 예약 확정 처리가 지연되고 있어 잠시 뒤 " +
+          "내 예약에 반영됩니다. 다시 결제하지 마세요."
+        }
+      />
+    );
+  }
+
+  return (
+    <Message
+      tone="info"
+      text="결제가 완료되었습니다. 예약을 확정하는 중입니다. 잠시만 기다려 주세요."
+    />
   );
 }
 

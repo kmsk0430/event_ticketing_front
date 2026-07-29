@@ -466,6 +466,23 @@ export const handlers = [
     return ok(paginate(items, page, size));
   }),
 
+  // 예약 단건 조회. 결제 승인이 202로 온 뒤 RESERVED 전환을 확인하는 폴링이 사용한다.
+  http.get(`${API_BASE_URL}/reservations/:id`, ({ request, params }) => {
+    const authorization = request.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      return fail(401, "401", "Authentication is required.");
+    }
+
+    deleteExpiredHolds();
+    const reservation = reservations.get(Number(params.id));
+    if (!reservation) {
+      return fail(400, "400", "Reservation not found.");
+    }
+
+    const response: ReservationResponse = { ...reservation };
+    return ok(response);
+  }),
+
   http.patch(
     `${API_BASE_URL}/reservations/:id/cancel`,
     ({ request, params }) => {
