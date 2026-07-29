@@ -219,11 +219,36 @@ export const useSeats = (scheduleId: number | null) =>
   → Toss SDK 결제창
   → 성공 시 successUrl(/payments/toss/success?paymentKey&orderId&amount)
   → success 페이지(클라)에서 POST /payments/toss/confirm
-  → 성공 → /me/reservations
+  → 200(예약 확정 완료) → 완료 표시 → /me/reservations
+  → 202(예약 확정 진행 중) → GET /reservations/{id} 폴링 → RESERVED 되면 완료 표시
 ```
 
 - 로컬 FE 기본 포트 기준 `successUrl=http://localhost:3001/payments/toss/success`, `failUrl=.../fail` → 두 라우트 필요.
 - success 페이지는 `searchParams`(Next 16에서 비동기일 수 있음 — 번들 문서 확인) 읽어 confirm 호출.
+
+### confirm 응답이 200과 202로 갈린다
+
+백엔드는 PG 승인 후 예약 확정이 일시적 DB 오류(락 경합 등)로 미뤄지면, 결제를 `APPROVED`로 두고
+복구 스케줄러에 넘긴 뒤 `202`를 반환한다. 결제 상태는 두 경우 모두 `APPROVED`라 **응답 본문만으로는
+구분되지 않는다.** HTTP 상태로 판별해야 한다.
+
+- `apiClient`/`authedClient`는 본문 `data`만 반환하므로 상태가 필요한 호출은 `apiRequest`/`authedRequest`를 쓴다.
+- `confirmTossPayment`는 `{ payment, reservationFinalized }`를 반환한다.
+- `202`는 성공 응답이라 `fetch`가 예외를 던지지 않는다. 분기하지 않으면 **확정되지 않은 예약에
+  "결제 완료" 화면이 나온다.**
+- `202`는 실패가 아니다. 결제는 이미 승인(과금)된 상태이므로 **어떤 경로에서도 재결제를 유도하지 않는다.**
+
+폴링 정책은 `features/reservations/queries.ts`의 `nextReservationPollInterval`에 모여 있다.
+
+```text
+PAYMENT_PENDING          → 3초 간격으로 계속 조회
+RESERVED                 → 중단, 완료 표시
+CANCELED / REFUNDED      → 중단, 보상 취소 안내 (영구 오류로 결제가 취소된 경우)
+60초 초과                → 중단, "결제는 완료됨 · 확정 지연" 안내
+```
+
+백엔드 복구는 최대 15분까지 백오프 재시도하고 상한을 넘기면 사람 개입 대상이 된다. 화면에서 그만큼
+기다릴 수 없어 60초에서 멈추는데, 이는 **대기를 중단하는 것이지 실패로 판정하는 것이 아니다.**
 
 ## 6. 전역 에러 처리
 

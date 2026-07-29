@@ -8,6 +8,8 @@ export const queryKeys = {
   seats: (scheduleId: number) => ["schedules", scheduleId, "seats"] as const,
   // 무한 스크롤이므로 page는 pageParam으로 빠지고 base 키만 둔다.
   myReservations: () => ["reservations", "me"] as const,
+  reservation: (reservationId: number) =>
+    ["reservations", reservationId] as const,
   myPayments: () => ["payments", "me"] as const,
   payment: (paymentId: number) => ["payments", paymentId] as const,
 };

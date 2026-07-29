@@ -136,6 +136,10 @@
   - [x] success query의 `paymentKey`, `orderId`, `amount` 검증 후 confirm 호출
 - [x] 결제 성공 후 이동
   - 현재는 완료 결과를 보여주고 `/me/reservations` 또는 `/events`로 이동할 수 있다.
+- [x] confirm 응답 200/202 분기
+  - 202는 결제 승인은 끝났고 예약 확정만 자동 복구 중인 상태다. 실패가 아니므로 재결제를 유도하지 않는다.
+  - `GET /reservations/{id}`를 3초 간격으로 폴링해 `RESERVED` 전환을 확인하고, 60초를 넘기면 안내로 전환한다.
+  - 상태가 필요한 호출을 위해 `apiRequest`/`authedRequest`를 추가했다. 기존 호출부는 그대로다.
 - [x] 결제 실패/취소 처리
   - failUrl에서 `code`, `message`, `orderId`를 표시한다.
   - Toss 결제창 열기 실패 메시지를 checkout에 표시한다.

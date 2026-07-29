@@ -18,10 +18,17 @@ type ApiRequestOptions = RequestInit & {
   accessToken?: string;
 };
 
-export async function apiClient<T>(
+// 성공 응답의 HTTP 상태까지 필요한 호출용. 결제 승인은 200(예약 확정 완료)과
+// 202(확정은 자동 복구 진행 중)를 구분해야 하는데, 본문 data만으로는 구분되지 않는다.
+export type ApiResult<T> = {
+  data: T;
+  httpStatus: number;
+};
+
+export async function apiRequest<T>(
   path: string,
   { accessToken, headers, ...options }: ApiRequestOptions = {},
-): Promise<T> {
+): Promise<ApiResult<T>> {
   const requestHeaders = new Headers(headers);
 
   if (accessToken) requestHeaders.set("Authorization", `Bearer ${accessToken}`);
@@ -45,5 +52,14 @@ export async function apiClient<T>(
     throw new ApiError(payload.message, response.status, payload.code);
   }
 
-  return payload.data;
+  return { data: payload.data, httpStatus: response.status };
+}
+
+export async function apiClient<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<T> {
+  const { data } = await apiRequest<T>(path, options);
+
+  return data;
 }
