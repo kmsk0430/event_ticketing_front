@@ -209,7 +209,12 @@ export const useSeats = (scheduleId: number | null) =>
 
 - **공개 조회**(이벤트/회차/좌석)는 `apiClient`(토큰 불필요), **인증 호출**(예약/결제/내정보)은 `authedClient`.
 - 좌석/선점 같은 동시성 화면은 `refetchOnWindowFocus:true` + 짧은 폴링 + 409(선점 실패) 처리.
-- 선점/결제는 `useMutation` + 성공 시 관련 쿼리 `invalidateQueries`.
+- 선점/환불처럼 사용자 조작으로 시작하는 요청은 `useMutation` + 성공 시 관련 쿼리 `invalidateQueries`.
+- 단, Toss 결제 승인(`confirm`)은 예외로 `useQuery`를 쓴다. 마운트 시 한 번 실행되는 성격이라
+  생명주기가 query에 가깝고, mutation은 결과 상태를 옵저버가 들고 있어 StrictMode가 구독을
+  해제했다 다시 붙이는 사이에 성공 알림을 놓친다. query는 구독 시 캐시에서 상태를 다시 읽어
+  같은 상황에서 스스로 복구되고, queryKey 캐시 덕분에 중복 승인 요청도 나가지 않는다.
+  POST이므로 `retry`와 자동 `refetch`는 모두 끈다.
 
 ## 5. Toss 결제 흐름 (라우트 연계)
 

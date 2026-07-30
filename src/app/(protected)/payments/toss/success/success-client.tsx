@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
 import {
   formatInstallment,
   formatPaymentMethodLabel,
@@ -22,17 +21,14 @@ export function TossSuccessClient({
   orderId: string;
   amount: number;
 }) {
-  const confirmMutation = useConfirmTossPayment();
-  const requestedRef = useRef(false);
   const validParams =
     paymentKey.length > 0 && orderId.length > 0 && Number.isFinite(amount);
-
-  useEffect(() => {
-    if (!validParams || requestedRef.current) return;
-
-    requestedRef.current = true;
-    void confirmMutation.mutateAsync({ paymentKey, orderId, amount });
-  }, [amount, confirmMutation, orderId, paymentKey, validParams]);
+  // 승인 요청은 query 가 마운트 시 한 번만 보낸다. 중복 방지 가드를 따로 두지 않아도
+  // 같은 콜백 파라미터면 캐시된 결과를 재사용한다.
+  const confirmQuery = useConfirmTossPayment(
+    { paymentKey, orderId, amount },
+    validParams,
+  );
 
   return (
     <main className="mx-auto w-full max-w-xl px-5 py-16">
@@ -42,19 +38,19 @@ export function TossSuccessClient({
 
         {!validParams ? (
           <Message tone="error" text="결제 승인에 필요한 값이 부족합니다." />
-        ) : confirmMutation.isPending ? (
+        ) : confirmQuery.isPending ? (
           <Message tone="info" text="결제 승인 결과를 확인하고 있습니다." />
-        ) : confirmMutation.isError ? (
+        ) : confirmQuery.isError ? (
           <Message
             tone="error"
             text={
-              confirmMutation.error instanceof Error
-                ? confirmMutation.error.message
+              confirmQuery.error instanceof Error
+                ? confirmQuery.error.message
                 : "결제 승인에 실패했습니다."
             }
           />
-        ) : confirmMutation.data ? (
-          <ConfirmOutcome outcome={confirmMutation.data} />
+        ) : confirmQuery.data ? (
+          <ConfirmOutcome outcome={confirmQuery.data} />
         ) : null}
 
         <div className="mt-5 flex gap-2">

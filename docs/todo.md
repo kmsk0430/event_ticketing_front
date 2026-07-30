@@ -134,6 +134,12 @@
   - [x] `/payments/toss/success`
   - [x] `/payments/toss/fail`
   - [x] success query의 `paymentKey`, `orderId`, `amount` 검증 후 confirm 호출
+- [x] success 콜백 confirm Promise 오류 처리 보강
+  - `useMutation` + `useEffect` 대신 `useQuery`로 전환해 `mutateAsync()` 호출 자체를 없앴다.
+    실패는 `isError`로 흡수되므로 unhandled promise rejection이 생기지 않는다.
+  - 마운트 이펙트에서 mutation을 시작하던 구조는 StrictMode에서 결과가 화면에 반영되지 않았다.
+    (개발 모드에서 승인 성공에도 "확인하고 있습니다"에 멈춤)
+  - 화면 상태 회귀 테스트를 추가했다. StrictMode로 감싸 승인 요청이 한 번만 나가는지도 확인한다.
 - [x] 결제 성공 후 이동
   - 현재는 완료 결과를 보여주고 `/me/reservations` 또는 `/events`로 이동할 수 있다.
 - [x] confirm 응답 200/202 분기
@@ -240,6 +246,7 @@
   - success query 누락
   - confirm 성공
   - confirm 실패
+  - confirm 실패 시 unhandled promise rejection이 발생하지 않음
 - 이벤트/좌석 E2E 테스트
   - 이벤트 목록 진입
   - 이벤트 상세 진입
