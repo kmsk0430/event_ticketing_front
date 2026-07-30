@@ -12,6 +12,10 @@ export const queryKeys = {
     ["reservations", reservationId] as const,
   myPayments: () => ["payments", "me"] as const,
   payment: (paymentId: number) => ["payments", paymentId] as const,
+  // Toss 콜백 파라미터 한 벌당 confirm 결과 하나. 같은 콜백으로 다시 마운트되면
+  // 재요청하지 않고 캐시된 결과를 쓴다.
+  tossConfirm: (paymentKey: string, orderId: string, amount: number) =>
+    ["payments", "toss-confirm", paymentKey, orderId, amount] as const,
 };
 
 export function isSeatsQuery(query: { queryKey: readonly unknown[] }) {
