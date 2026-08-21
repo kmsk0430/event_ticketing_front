@@ -13,6 +13,7 @@ import { safeAuthRedirect, withNext } from "@/features/auth/redirect";
 const loginSchema = z.object({
   loginId: z.string().trim().min(1, "아이디를 입력하세요."),
   password: z.string().min(1, "비밀번호를 입력하세요."),
+  rememberMe: z.boolean(),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -26,7 +27,7 @@ export function LoginForm({ next }: { next: string }) {
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { loginId: "", password: "" },
+    defaultValues: { loginId: "", password: "", rememberMe: false },
   });
 
   useEffect(() => {
@@ -71,6 +72,15 @@ export function LoginForm({ next }: { next: string }) {
             {errors.password.message}
           </span>
         )}
+      </label>
+
+      <label className="flex items-center gap-2 text-sm text-zinc-600">
+        <input
+          {...register("rememberMe")}
+          type="checkbox"
+          className="h-4 w-4 rounded border-zinc-300 text-indigo-600"
+        />
+        로그인 상태 유지
       </label>
 
       {loginError && (
