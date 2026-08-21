@@ -40,7 +40,7 @@ export function SignupForm({ next }: { next: string }) {
   const signupMutation = useMutation({
     mutationFn: async (values: SignupFormValues) => {
       await signup(values);
-      return login({ loginId: values.loginId, password: values.password });
+      return login({ loginId: values.loginId, password: values.password, rememberMe: false });
     },
     onSuccess: ({ accessToken }) => {
       useAuthStore.getState().setAuth(accessToken);

@@ -7,6 +7,7 @@ export type AuthToken = {
 export type LoginRequest = {
   loginId: string;
   password: string;
+  rememberMe: boolean;
 };
 
 export type SignupRequest = {
