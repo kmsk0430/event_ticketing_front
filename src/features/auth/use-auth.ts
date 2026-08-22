@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { login, logout } from "@/features/auth/api";
+import { loadMyInfo } from "@/features/auth/auth-session";
 import type { LoginRequest } from "@/features/auth/types";
 import { useAuthStore } from "@/stores/auth-store";
 
@@ -15,6 +16,7 @@ export function useAuth() {
     mutationFn: (request: LoginRequest) => login(request),
     onSuccess: ({ accessToken }) => {
       useAuthStore.getState().setAuth(accessToken);
+      void loadMyInfo();
     },
   });
 

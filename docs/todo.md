@@ -27,6 +27,7 @@
 
 - 인증 기초
   - 로그인 API, 회원가입 API, 로그아웃 API
+  - `GET /members/me` 연동: 로그인·세션 복구 후 사용자 정보(역할 포함)를 store에 채움
   - access token을 Zustand 메모리 store에 저장
   - 앱 부팅 시 refresh cookie 기반 세션 복구 시도
   - 로그인/회원가입 경유 시 `next` 파라미터로 원래 목적지 복귀
@@ -49,8 +50,15 @@
   - 확대/축소, 드래그 팬, 선택 좌석 표시
   - 선택 좌석 Zustand store 및 단위 테스트
 
+- 관리자 기반
+  - `/admin` 레이아웃(사이드 네비)과 대시보드 placeholder
+  - `AdminGuard`: 역할(ADMIN/SUPER_ADMIN) 검사, 비로그인은 로그인으로, 비관리자는 홈으로
+    (가드는 UX용이고 접근 통제의 최종선은 서버 권한 검사)
+  - MSW: `GET /members/me` 목업 — `admin`으로 시작하는 계정으로 로그인하면 ADMIN 역할
+
 - 테스트
   - API client 단위 테스트
+  - AdminGuard 상태별(로딩/비로그인/정보 미로딩/비관리자/관리자) 단위 테스트
   - authed client 401 재발급/동시성 단위 테스트
   - auth store 단위 테스트
   - seat selection store 단위 테스트
@@ -77,6 +85,18 @@
   - 결제 준비 금액은 선점된 좌석의 `price`를 기준으로 만든다.
 
 ## 다음 구현 우선순위
+
+### 0. 관리자 좌석 가격 관리 화면
+
+위험도: M
+
+- `/admin/schedules`: 이벤트·회차 선택 (기존 공개 조회 재사용)
+- `/admin/schedules/[scheduleId]/seats`: 기존 SVG 좌석맵 재사용(가격 표시),
+  구역 일괄 가격 변경(`PATCH /admin/event-schedules/{id}/sections/{section}/price`)과
+  좌석 개별 변경(`PATCH /admin/schedule-seats/{id}/price`) 연결
+- AVAILABLE이 아닌 좌석은 편집 불가로 표시(백엔드가 거절), 변경 후 좌석 쿼리 invalidate
+- MSW 목업과 mutation 테스트
+
 
 ### 1. 좌석 선점 흐름
 
@@ -200,7 +220,7 @@
 - [x] 로그인 성공 후 이전 페이지 또는 이벤트 목록으로 이동
 - [x] 회원가입 경유 시 `next` 파라미터 유지
 - [x] 로그아웃 후 인증 상태와 캐시 정리
-- 회원 정보 조회 API가 있다면 부팅 복구 후 사용자 정보 채우기
+- [x] 부팅 복구·로그인 후 `GET /members/me`로 사용자 정보(역할 포함) 채우기
 - 로그인/회원가입 폼의 에러 메시지와 검증 메시지 정리
 - [x] 보호 페이지 접근 시 세션 복구 중 loading 상태 표시
 

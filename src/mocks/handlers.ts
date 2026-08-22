@@ -97,6 +97,9 @@ const reservations = new Map<number, MockReservation>();
 const payments = new Map<number, MockPayment>();
 let reservationSequence = 1;
 let paymentSequence = 2000;
+// 마지막 로그인 계정. "admin"으로 시작하면 관리자 화면을 열 수 있게 ADMIN 역할을 준다.
+let mockLoginId: string | null = null;
+
 let mockSessionActive = false;
 
 function deleteExpiredHolds() {
@@ -271,6 +274,7 @@ export const handlers = [
       name: body.name,
       phoneNumber: body.phoneNumber,
       status: "ACTIVE",
+      role: "USER",
     });
   }),
 
@@ -289,6 +293,7 @@ export const handlers = [
     }
 
     mockSessionActive = true;
+    mockLoginId = body.loginId;
 
     return ok<AuthToken>({
       grantType: "Bearer",
@@ -296,6 +301,17 @@ export const handlers = [
       accessTokenExpiresIn: 1800,
     });
   }),
+
+  http.get(`${API_BASE_URL}/members/me`, () =>
+    ok<MemberResponse>({
+      id: 1,
+      loginId: mockLoginId ?? "test1",
+      name: mockLoginId?.startsWith("admin") ? "관리자" : "테스터",
+      phoneNumber: "01011111111",
+      status: "ACTIVE",
+      role: mockLoginId?.startsWith("admin") ? "ADMIN" : "USER",
+    }),
+  ),
 
   http.post(`${API_BASE_URL}/auth/reissue`, () => {
     if (!mockSessionActive) {

@@ -21,6 +21,10 @@ export function signup(body: SignupRequest) {
   });
 }
 
+export function getMyInfo() {
+  return authedClient<MemberResponse>("/members/me");
+}
+
 export function logout() {
   return authedClient<void>("/auth/logout", { method: "POST" });
 }
