@@ -14,6 +14,8 @@ describe("auth store", () => {
     useAuthStore.getState().setAuth("access-token", {
       memberId: 1,
       loginId: "member",
+      name: "tester",
+      role: "USER",
     });
 
     expect(useAuthStore.getState()).toMatchObject({
@@ -28,6 +30,22 @@ describe("auth store", () => {
       accessToken: null,
       user: null,
       status: "anonymous",
+    });
+  });
+
+  it("stores the fetched user without touching the token", () => {
+    useAuthStore.getState().setAccessToken("access-token");
+    useAuthStore.getState().setUser({
+      memberId: 2,
+      loginId: "admin1",
+      name: "관리자",
+      role: "ADMIN",
+    });
+
+    expect(useAuthStore.getState()).toMatchObject({
+      accessToken: "access-token",
+      status: "authenticated",
+      user: { memberId: 2, role: "ADMIN" },
     });
   });
 });
