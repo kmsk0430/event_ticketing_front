@@ -26,6 +26,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             >
               좌석 가격 관리
             </Link>
+            <Link
+              href="/admin/payment-ledger"
+              className="text-zinc-700 hover:text-zinc-950"
+            >
+              결제 원장
+            </Link>
           </nav>
         </aside>
         <div className="min-w-0 flex-1">{children}</div>
