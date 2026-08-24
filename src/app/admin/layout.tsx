@@ -15,6 +15,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               대시보드
             </Link>
             <Link
+              href="/admin/catalog"
+              className="text-zinc-700 hover:text-zinc-950"
+            >
+              상품 관리
+            </Link>
+            <Link
               href="/admin/schedules"
               className="text-zinc-700 hover:text-zinc-950"
             >
