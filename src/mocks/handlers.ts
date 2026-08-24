@@ -91,6 +91,7 @@ const heldSeats = new Map<
   { reservationId: number; holdExpiredAt: string }
 >();
 const reservedSeats = new Set<number>();
+const seatPriceOverrides = new Map<number, number>();
 const readyPayments = new Map<number, PaymentReadyResponse>();
 // 내 예약/내 결제 목록용 레지스트리. 삽입 순서를 유지하므로 최신순은 역순으로 낸다.
 const reservations = new Map<number, MockReservation>();
@@ -152,7 +153,7 @@ function buildSeats(scheduleId: number): SeatResponse[] {
           rowName,
           seatNumber: String(seatIndex + 1),
           seatType,
-          price: getSeatPrice(seatType),
+          price: seatPriceOverrides.get(id) ?? getSeatPrice(seatType),
           status,
         };
       }),
@@ -642,5 +643,71 @@ export const handlers = [
 
   http.get(`${API_BASE_URL}/event-schedules/:id/seats`, ({ params }) =>
     ok(buildSeats(Number(params.id))),
+  ),
+
+  http.patch(
+    `${API_BASE_URL}/admin/event-schedules/:id/sections/:section/price`,
+    async ({ request, params }) => {
+      if (!request.headers.get("Authorization")?.startsWith("Bearer ")) {
+        return fail(401, "401", "Authentication is required.");
+      }
+
+      const scheduleId = Number(params.id);
+      const section = String(params.section);
+      const { price } = (await request.json()) as { price: number };
+      if (!Number.isSafeInteger(price) || price <= 0) {
+        return fail(400, "400", "price must be positive");
+      }
+
+      const sectionSeats = buildSeats(scheduleId).filter(
+        (seat) => seat.section === section,
+      );
+      if (sectionSeats.length === 0) {
+        return fail(400, "400", "Section not found.");
+      }
+      const availableSeats = sectionSeats.filter(
+        (seat) => seat.status === "AVAILABLE",
+      );
+      availableSeats.forEach((seat) => seatPriceOverrides.set(seat.id, price));
+
+      return ok({
+        scheduleId,
+        section,
+        price,
+        updatedCount: availableSeats.length,
+        skippedCount: sectionSeats.length - availableSeats.length,
+      });
+    },
+  ),
+
+  http.patch(
+    `${API_BASE_URL}/admin/schedule-seats/:id/price`,
+    async ({ request, params }) => {
+      if (!request.headers.get("Authorization")?.startsWith("Bearer ")) {
+        return fail(401, "401", "Authentication is required.");
+      }
+
+      const scheduleSeatId = Number(params.id);
+      const { price } = (await request.json()) as { price: number };
+      if (!Number.isSafeInteger(price) || price <= 0) {
+        return fail(400, "400", "price must be positive");
+      }
+
+      const scheduleId = Math.floor(scheduleSeatId / 1000);
+      const seat = buildSeats(scheduleId).find(
+        (item) => item.id === scheduleSeatId,
+      );
+      if (!seat) return fail(400, "400", "Schedule seat not found.");
+      if (seat.status !== "AVAILABLE") {
+        return fail(
+          409,
+          "409",
+          "Only available schedule seat price can be changed.",
+        );
+      }
+
+      seatPriceOverrides.set(scheduleSeatId, price);
+      return ok({ ...seat, price });
+    },
   ),
 ];

@@ -14,3 +14,15 @@ export type SeatResponse = {
   price: number;
   status: SeatStatus;
 };
+
+export type SeatPriceUpdateRequest = {
+  price: number;
+};
+
+export type SectionPriceUpdateResponse = {
+  scheduleId: number;
+  section: string;
+  price: number;
+  updatedCount: number;
+  skippedCount: number;
+};
