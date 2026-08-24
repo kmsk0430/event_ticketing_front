@@ -10,7 +10,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/admin",
 }));
 
-function setAuthState(state: Parameters<typeof useAuthStore.setState>[0]) {
+function setAuthState(
+  state: Partial<ReturnType<typeof useAuthStore.getState>>,
+) {
   useAuthStore.setState(state);
 }
 
@@ -29,7 +31,9 @@ describe("AdminGuard", () => {
       </AdminGuard>,
     );
 
-    expect(screen.getByText("관리자 권한을 확인하고 있습니다.")).toBeInTheDocument();
+    expect(
+      screen.getByText("관리자 권한을 확인하고 있습니다."),
+    ).toBeInTheDocument();
     expect(screen.queryByText("admin content")).not.toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
   });

@@ -1,7 +1,7 @@
 # Event Ticketing Frontend TODO
 
 이 문서는 현재 프론트엔드 구현 상태와 다음에 만들어야 할 작업을 정리한다.
-기준일: 2026-07-08
+기준일: 2026-08-24
 
 관련 설계 문서:
 
@@ -55,6 +55,10 @@
   - `AdminGuard`: 역할(ADMIN/SUPER_ADMIN) 검사, 비로그인은 로그인으로, 비관리자는 홈으로
     (가드는 UX용이고 접근 통제의 최종선은 서버 권한 검사)
   - MSW: `GET /members/me` 목업 — `admin`으로 시작하는 계정으로 로그인하면 ADMIN 역할
+  - `/admin/schedules`: 이벤트·회차 선택
+  - `/admin/schedules/[scheduleId]/seats`: 판매 가능한 좌석의 개별 가격과 구역별 가격 일괄 변경
+  - 판매 중인 좌석의 편집 차단, 구역 변경 시 변경/제외 좌석 수 안내
+  - 관리자 가격 변경 MSW 목업과 좌석 쿼리 갱신 mutation 테스트
 
 - 테스트
   - API client 단위 테스트
@@ -85,18 +89,6 @@
   - 결제 준비 금액은 선점된 좌석의 `price`를 기준으로 만든다.
 
 ## 다음 구현 우선순위
-
-### 0. 관리자 좌석 가격 관리 화면
-
-위험도: M
-
-- `/admin/schedules`: 이벤트·회차 선택 (기존 공개 조회 재사용)
-- `/admin/schedules/[scheduleId]/seats`: 기존 SVG 좌석맵 재사용(가격 표시),
-  구역 일괄 가격 변경(`PATCH /admin/event-schedules/{id}/sections/{section}/price`)과
-  좌석 개별 변경(`PATCH /admin/schedule-seats/{id}/price`) 연결
-- AVAILABLE이 아닌 좌석은 편집 불가로 표시(백엔드가 거절), 변경 후 좌석 쿼리 invalidate
-- MSW 목업과 mutation 테스트
-
 
 ### 1. 좌석 선점 흐름
 
