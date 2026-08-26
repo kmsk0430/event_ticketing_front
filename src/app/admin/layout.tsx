@@ -32,6 +32,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             >
               결제 원장
             </Link>
+            <Link
+              href="/admin/sales"
+              className="text-zinc-700 hover:text-zinc-950"
+            >
+              매출 대시보드
+            </Link>
           </nav>
         </aside>
         <div className="min-w-0 flex-1">{children}</div>

@@ -66,6 +66,8 @@
   - 관리자 상품 관리 API 단위 테스트와 실제 MariaDB 연동 검증
   - `/admin/payment-ledger`: 승인·환불 원장 유형 필터, 페이징, 금액 증감 표시
   - `PAYMENT_LEDGER_VIEW` 권한 기반 조회 API 연결과 실제 MariaDB 응답 검증
+  - `/admin/sales`: 기간 합계와 이벤트·회차·결제 수단별 매출 대시보드
+  - `SALES_VIEW` 권한 기반 집계 API 연결, 단위·빌드 테스트와 실제 MariaDB 응답 검증
 
 - 테스트
   - API client 단위 테스트
