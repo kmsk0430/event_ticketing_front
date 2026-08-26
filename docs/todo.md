@@ -68,6 +68,9 @@
   - `PAYMENT_LEDGER_VIEW` 권한 기반 조회 API 연결과 실제 MariaDB 응답 검증
   - `/admin/sales`: 기간 합계와 이벤트·회차·결제 수단별 매출 대시보드
   - `SALES_VIEW` 권한 기반 집계 API 연결, 단위·빌드 테스트와 실제 MariaDB 응답 검증
+  - 결제 원장 행에서 일반 결제 단건 Toss 대사 실행
+  - 로컬·PG 상태와 주문번호·금액 일치 여부 및 조회 실패 결과 표시
+  - 실제 Chromium에서 Toss `NOT_FOUND` 결과 표시와 조회 전용 DB 불변 검증
 
 - 테스트
   - API client 단위 테스트
