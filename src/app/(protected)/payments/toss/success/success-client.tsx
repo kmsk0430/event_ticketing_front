@@ -126,9 +126,7 @@ function ConfirmOutcome({ outcome }: { outcome: PaymentConfirmOutcome }) {
   }
 
   if (
-    ["CANCELING", "CANCEL_FAILED", "FULFILLMENT_FAILED", "CANCELED"].includes(
-      latestPayment.status,
-    )
+    ["CANCELING", "CANCEL_FAILED", "CANCELED"].includes(latestPayment.status)
   ) {
     return (
       <Message
