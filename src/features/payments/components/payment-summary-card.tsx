@@ -6,10 +6,6 @@ const STATUS_LABEL: Record<PaymentStatus, { text: string; className: string }> =
   CONFIRMING: { text: "승인 처리 중", className: "bg-blue-50 text-blue-700" },
   APPROVED: { text: "결제 완료", className: "bg-emerald-50 text-emerald-700" },
   CONFIRM_FAILED: { text: "승인 실패", className: "bg-rose-50 text-rose-700" },
-  FULFILLMENT_FAILED: {
-    text: "확정 실패",
-    className: "bg-rose-50 text-rose-700",
-  },
   CANCELING: { text: "취소 처리 중", className: "bg-blue-50 text-blue-700" },
   CANCELED: { text: "환불됨", className: "bg-zinc-100 text-zinc-500" },
   CANCEL_FAILED: { text: "취소 실패", className: "bg-rose-50 text-rose-700" },

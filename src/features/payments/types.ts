@@ -3,7 +3,6 @@ export type PaymentStatus =
   | "CONFIRMING"
   | "APPROVED"
   | "CONFIRM_FAILED"
-  | "FULFILLMENT_FAILED"
   | "CANCELING"
   | "CANCELED"
   | "CANCEL_FAILED";
