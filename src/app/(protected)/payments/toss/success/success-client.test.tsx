@@ -1,14 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { confirmTossPayment } from "@/features/payments/api";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { confirmTossPayment, getPayment } from "@/features/payments/api";
 import type { PaymentResponse } from "@/features/payments/types";
 import { getReservation } from "@/features/reservations/api";
 import type { ReservationStatus } from "@/features/reservations/types";
 import { TossSuccessClient } from "./success-client";
 
-vi.mock("@/features/payments/api", () => ({ confirmTossPayment: vi.fn() }));
+vi.mock("@/features/payments/api", () => ({
+  confirmTossPayment: vi.fn(),
+  getPayment: vi.fn(),
+}));
 vi.mock("@/features/reservations/api", () => ({ getReservation: vi.fn() }));
 
 const payment = {
@@ -64,8 +67,10 @@ function renderSuccess() {
 }
 
 describe("TossSuccessClient", () => {
+  afterEach(() => vi.restoreAllMocks());
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getPayment).mockResolvedValue(payment);
   });
 
   it("shows the completed result when confirm finalized the reservation", async () => {
@@ -76,7 +81,9 @@ describe("TossSuccessClient", () => {
 
     renderSuccess();
 
-    expect(await screen.findByText("결제가 완료되었습니다.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("결제가 완료되었습니다."),
+    ).toBeInTheDocument();
     expect(screen.getByText("예약 #1000")).toBeInTheDocument();
     // 확정까지 끝났으므로 예약을 따로 조회하지 않는다.
     expect(getReservation).not.toHaveBeenCalled();
@@ -121,7 +128,9 @@ describe("TossSuccessClient", () => {
 
     renderSuccess();
 
-    expect(await screen.findByText("결제가 완료되었습니다.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("결제가 완료되었습니다."),
+    ).toBeInTheDocument();
     expect(getReservation).toHaveBeenCalledWith(1000);
   });
 
@@ -135,7 +144,106 @@ describe("TossSuccessClient", () => {
     renderSuccess();
 
     expect(
-      await screen.findByText(/결제가 자동으로 취소되었습니다/),
+      await screen.findByText(/예약이 취소되었습니다/),
+    ).toBeInTheDocument();
+  });
+  it("does not claim approval for an uncertain 202", async () => {
+    const uncertain = { ...payment, status: "CONFIRMING" as const };
+    vi.mocked(confirmTossPayment).mockResolvedValue({
+      payment: uncertain,
+      reservationFinalized: false,
+    });
+    vi.mocked(getPayment).mockResolvedValue(uncertain);
+    vi.mocked(getReservation).mockResolvedValue(reservation("PAYMENT_PENDING"));
+    renderSuccess();
+    expect(
+      await screen.findByText(/결제 결과를 확인하고 있습니다/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/결제가 승인되었습니다|결제가 완료되었습니다/),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each(["HOLD", "EXPIRED"] as const)(
+    "shows unsuccessful booking for %s after uncertain approval",
+    async (status) => {
+      vi.mocked(confirmTossPayment).mockResolvedValue({
+        payment: { ...payment, status: "CONFIRMING" },
+        reservationFinalized: false,
+      });
+      vi.mocked(getReservation).mockResolvedValue(reservation(status));
+      renderSuccess();
+      expect(
+        await screen.findByText(/예매가 완료되지 않았습니다/),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it("does not claim success when polling fails", async () => {
+    vi.mocked(confirmTossPayment).mockResolvedValue({
+      payment,
+      reservationFinalized: false,
+    });
+    vi.mocked(getReservation).mockRejectedValue(new Error("network"));
+    renderSuccess();
+    expect(
+      await screen.findByText(/결과 확인이 지연되고 있습니다/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/결제는 정상 처리/)).not.toBeInTheDocument();
+  });
+
+  it("shows neutral guidance when the polling deadline expires", async () => {
+    const originalTimeout = globalThis.setTimeout;
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+      handler: () => void,
+      delay?: number,
+    ) =>
+      originalTimeout(
+        handler,
+        delay === 60_000 ? 20 : delay,
+      )) as typeof setTimeout);
+    const uncertain = { ...payment, status: "CONFIRMING" as const };
+    vi.mocked(confirmTossPayment).mockResolvedValue({
+      payment: uncertain,
+      reservationFinalized: false,
+    });
+    vi.mocked(getPayment).mockResolvedValue(uncertain);
+    vi.mocked(getReservation).mockResolvedValue(reservation("PAYMENT_PENDING"));
+    renderSuccess();
+    expect(
+      await screen.findByText(/결과 확인이 지연되고 있습니다/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/결제가 완료되었습니다|결제는 정상 처리/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("uses the latest payment status to distinguish approval from uncertainty", async () => {
+    vi.mocked(confirmTossPayment).mockResolvedValue({
+      payment: { ...payment, status: "CONFIRMING" },
+      reservationFinalized: false,
+    });
+    vi.mocked(getPayment).mockResolvedValue(payment);
+    vi.mocked(getReservation).mockResolvedValue(reservation("PAYMENT_PENDING"));
+    renderSuccess();
+    expect(
+      await screen.findByText(/결제가 승인되었습니다/),
+    ).toBeInTheDocument();
+  });
+
+  it("shows approval failure even while the reservation query still returns pending", async () => {
+    vi.mocked(confirmTossPayment).mockResolvedValue({
+      payment: { ...payment, status: "CONFIRMING" },
+      reservationFinalized: false,
+    });
+    vi.mocked(getPayment).mockResolvedValue({
+      ...payment,
+      status: "CONFIRM_FAILED",
+    });
+    vi.mocked(getReservation).mockResolvedValue(reservation("PAYMENT_PENDING"));
+    renderSuccess();
+    expect(
+      await screen.findByText(/예매가 완료되지 않았습니다/),
     ).toBeInTheDocument();
   });
 });

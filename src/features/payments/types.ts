@@ -56,15 +56,8 @@ export type PaymentResponse = {
   easyPayProvider: string | null;
 };
 
-// 결제 승인 결과. PG 승인이 끝나도 예약 확정까지 끝났는지는 별개다.
-//
-// 예약 확정이 일시적 DB 오류(락 경합 등)로 미뤄지면 백엔드는 결제를 APPROVED,
-// 예약을 PAYMENT_PENDING으로 남기고 복구 스케줄러에 넘긴다. 이때 응답은 202다.
-// 결제 상태는 두 경우 모두 APPROVED라 payment 본문만으로는 구분되지 않으므로
-// HTTP 상태로 판별한 결과를 함께 싣는다.
-//
-// 주의: reservationFinalized가 false여도 실패가 아니다. 결제는 이미 승인(과금)됐으므로
-// 재결제를 유도하면 안 된다.
+// 202는 CONFIRMING(승인 불명확) 또는 APPROVED(예약 확정 대기)일 수 있다.
+// reservationFinalized=false만으로 승인 성공이나 실패를 판단하지 않는다.
 export type PaymentConfirmOutcome = {
   payment: PaymentResponse;
   reservationFinalized: boolean;

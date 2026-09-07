@@ -19,7 +19,7 @@ export function readyTossPayment(
   });
 }
 
-// 200이면 예약 확정까지 끝났고, 202면 확정이 자동 복구로 넘어간 상태다.
+// 200은 예약 확정 완료, 202는 승인 결과 확인 또는 예약 확정 대기다.
 // 202도 성공 응답이므로 fetch가 예외를 던지지 않는다. 상태를 직접 봐야 구분된다.
 export async function confirmTossPayment(
   body: PaymentConfirmRequest,
@@ -61,4 +61,8 @@ export function getMyPayments({
   return authedClient<PageResponse<PaymentSummary>>(
     `/payments/me?${searchParams.toString()}`,
   );
+}
+
+export function getPayment(paymentId: number): Promise<PaymentResponse> {
+  return authedClient<PaymentResponse>(`/payments/${paymentId}`);
 }
