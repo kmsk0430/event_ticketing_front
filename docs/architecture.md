@@ -275,6 +275,14 @@ CANCELED / REFUNDED      → 중단, 보상 취소 안내 (영구 오류로 결�
 7. MSW로 API 모킹 + Vitest/Playwright 테스트
 ```
 
+### 브라우저 통합 E2E 실행 경계
+
+`npm run test:e2e`는 Playwright가 전용 포트에 Next.js와 Spring Boot를 함께 실행한다.
+프론트 API mocking은 끄고 로컬 MariaDB·Redis를 실제로 사용하며, 외부 Toss 호출만 백엔드의
+`e2e` 프로필 `PaymentGateway` 대역으로 교체한다. 따라서 로그인, 좌석 선점, 예약·결제 상태 전이,
+원장 기록과 환불은 실제 애플리케이션 경로를 통과한다. 실제 Toss 결제창 redirect와 쿠키 복구는
+외부 PG가 필요한 별도 수동 검증 범위다.
+
 ## 8. 결정/주의 요약
 
 - access token 메모리 보관 + 부팅 reissue, refresh는 HttpOnly 쿠키 신뢰.
