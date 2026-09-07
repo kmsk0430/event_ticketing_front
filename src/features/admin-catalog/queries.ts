@@ -42,11 +42,11 @@ export function useAdminSchedules(eventId: number | null) {
   });
 }
 
-export function useCatalogMutation<T>(
-  mutationFn: (value: T) => Promise<unknown>,
+export function useCatalogMutation<T, R = unknown>(
+  mutationFn: (value: T) => Promise<R>,
 ) {
   const client = useQueryClient();
-  return useMutation({
+  return useMutation<R, Error, T>({
     mutationFn,
     onSuccess: () => client.invalidateQueries({ queryKey: ["admin"] }),
   });
