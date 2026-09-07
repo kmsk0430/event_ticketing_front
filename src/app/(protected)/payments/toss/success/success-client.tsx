@@ -5,7 +5,7 @@ import {
   formatInstallment,
   formatPaymentMethodLabel,
 } from "@/features/payments/format";
-import { useConfirmTossPayment } from "@/features/payments/queries";
+import { useConfirmTossPayment, usePayment } from "@/features/payments/queries";
 import type {
   PaymentConfirmOutcome,
   PaymentResponse,
@@ -72,41 +72,68 @@ export function TossSuccessClient({
   );
 }
 
-/**
- * 결제 승인 결과를 화면 상태로 옮긴다.
- *
- * 확정까지 끝났으면(200) 바로 완료를 보여주고, 확정이 자동 복구로 넘어갔으면(202)
- * 예약이 RESERVED가 될 때까지 폴링한다. 202는 실패가 아니므로 재결제를 유도하지 않는다.
- */
+/** 202의 승인 여부는 결제 상태로, 예매 완료 여부는 예약 상태로 판단한다. */
 function ConfirmOutcome({ outcome }: { outcome: PaymentConfirmOutcome }) {
   const { payment, reservationFinalized } = outcome;
-  const { data: reservation, pollingExpired } = useReservation(
-    payment.reservationId,
-    { enabled: !reservationFinalized, pollUntilSettled: true },
+  const reservationQuery = useReservation(payment.reservationId, {
+    enabled: !reservationFinalized,
+    pollUntilSettled: true,
+  });
+  const { data: reservation, pollingExpired } = reservationQuery;
+  const settled = reservation && reservation.status !== "PAYMENT_PENDING";
+  const paymentQuery = usePayment(
+    payment.paymentId,
+    !reservationFinalized && !pollingExpired && !settled,
   );
+  const latestPayment = paymentQuery.data ?? payment;
 
   if (reservationFinalized || reservation?.status === "RESERVED") {
-    return <PaymentResult payment={payment} />;
+    return <PaymentResult payment={latestPayment} />;
   }
 
-  // 영구 오류로 보상 취소된 경우. 결제도 함께 취소되므로 환불 안내로 넘긴다.
-  if (reservation?.status === "CANCELED" || reservation?.status === "REFUNDED") {
+  if (
+    reservation?.status === "CANCELED" ||
+    reservation?.status === "REFUNDED"
+  ) {
     return (
       <Message
         tone="error"
-        text="예약 확정에 실패해 결제가 자동으로 취소되었습니다. 결제 내역에서 환불 상태를 확인해 주세요."
+        text="예약이 취소되었습니다. 결제 내역에서 결제 취소·환불 상태를 확인해 주세요."
       />
     );
   }
 
-  if (pollingExpired) {
+  if (
+    reservation?.status === "EXPIRED" ||
+    reservation?.status === "HOLD" ||
+    latestPayment.status === "CONFIRM_FAILED"
+  ) {
+    return (
+      <Message
+        tone="error"
+        text="예매가 완료되지 않았습니다. 예약이 만료되었거나 결제 승인이 완료되지 않았습니다. 내 결제·예약 내역을 확인해 주세요."
+      />
+    );
+  }
+
+  if (pollingExpired || reservationQuery.isError || paymentQuery.isError) {
     return (
       <Message
         tone="info"
-        text={
-          "결제는 정상 처리되었습니다. 예약 확정 처리가 지연되고 있어 잠시 뒤 " +
-          "내 예약에 반영됩니다. 다시 결제하지 마세요."
-        }
+        text="결과 확인이 지연되고 있습니다. 내 결제·예약 내역에서 상태를 확인해 주세요. 결과 확인 전 다시 결제하지 마세요."
+      />
+    );
+  }
+
+  if (
+    ["CANCELING", "CANCEL_FAILED", "FULFILLMENT_FAILED", "CANCELED"].includes(
+      latestPayment.status,
+    )
+  ) {
+    return (
+      <Message
+        tone="info"
+        text="결제 취소 상태를 확인하고 있습니다. 내 결제 내역에서 처리 상태를 확인해 주세요."
       />
     );
   }
@@ -114,7 +141,11 @@ function ConfirmOutcome({ outcome }: { outcome: PaymentConfirmOutcome }) {
   return (
     <Message
       tone="info"
-      text="결제가 완료되었습니다. 예약을 확정하는 중입니다. 잠시만 기다려 주세요."
+      text={
+        latestPayment.status === "APPROVED"
+          ? "결제가 승인되었습니다. 예약을 확정하는 중입니다. 잠시만 기다려 주세요."
+          : "결제 결과를 확인하고 있습니다. 결과 확인 전 다시 결제하지 마세요."
+      }
     />
   );
 }
@@ -126,15 +157,15 @@ function PaymentResult({ payment }: { payment: PaymentResponse }) {
     <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
       <p className="font-bold text-emerald-950">결제가 완료되었습니다.</p>
       <p className="mt-2">예약 #{payment.reservationId}</p>
-      <p className="mt-1">
-        {payment.amount.toLocaleString("ko-KR")}원 · {payment.status}
-      </p>
+      <p className="mt-1">{payment.amount.toLocaleString("ko-KR")}원</p>
       {methodLabel ? <p className="mt-1">{methodLabel}</p> : null}
       {payment.cardNumber ? (
         <p className="mt-1">카드번호 {payment.cardNumber}</p>
       ) : null}
       {payment.method === "카드" ? (
-        <p className="mt-1">{formatInstallment(payment.installmentPlanMonths)}</p>
+        <p className="mt-1">
+          {formatInstallment(payment.installmentPlanMonths)}
+        </p>
       ) : null}
       {payment.receiptUrl ? (
         <a

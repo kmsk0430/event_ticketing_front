@@ -39,7 +39,7 @@ export function useHoldReservation(scheduleId: number) {
 //
 // 백엔드 복구 스케줄러는 최대 15분까지 백오프 재시도하고, 상한을 넘기면 사람 개입 대상이 된다.
 // 화면에서 그만큼 기다릴 수 없으므로 제한 시간까지만 폴링하고 이후에는 안내로 넘긴다.
-// 폴링을 멈추는 것이지 실패로 판정하는 것이 아니다. 결제는 이미 승인된 상태다.
+// 폴링 중단은 성공/실패 판정이 아니다. 승인 여부도 아직 불명확할 수 있다.
 export const RESERVATION_POLL_INTERVAL_MS = 3_000;
 export const RESERVATION_POLL_TIMEOUT_MS = 60_000;
 

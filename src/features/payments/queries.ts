@@ -8,6 +8,7 @@ import { isSeatsQuery, queryKeys } from "@/shared/api/query-keys";
 import {
   confirmTossPayment,
   getMyPayments,
+  getPayment,
   readyTossPayment,
   refundTossPayment,
 } from "./api";
@@ -70,5 +71,14 @@ export function useRefundTossPayment() {
       });
       void queryClient.invalidateQueries({ predicate: isSeatsQuery });
     },
+  });
+}
+
+export function usePayment(paymentId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["payments", "detail", paymentId],
+    queryFn: () => getPayment(paymentId),
+    enabled,
+    refetchInterval: enabled ? 3_000 : false,
   });
 }
