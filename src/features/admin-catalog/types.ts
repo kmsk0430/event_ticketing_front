@@ -5,7 +5,25 @@ export type AdminVenue = {
   active: boolean;
 };
 
-export type VenueSeatType = "VIP" | "R" | "S" | "A" | "NORMAL";
+// 백엔드 VenueSeatType과 1:1이다.
+export type VenueSeatType = "NORMAL" | "VIP" | "WHEELCHAIR";
+export const VENUE_SEAT_TYPES: VenueSeatType[] = [
+  "NORMAL",
+  "VIP",
+  "WHEELCHAIR",
+];
+
+// 한 열의 좌석을 번호 범위로 만드는 요청. 백엔드 VenueSeatBulkCreateRequest와 같다.
+export type VenueSeatRowRequest = {
+  section: string;
+  rowName: string;
+  startNumber: number;
+  endNumber: number;
+  startX: number;
+  startY: number;
+  gapX: number;
+  seatType: VenueSeatType;
+};
 
 export type AdminVenueSeat = {
   id: number;
