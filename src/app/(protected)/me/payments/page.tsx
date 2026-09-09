@@ -93,6 +93,9 @@ export default function MyPaymentsPage() {
 
 function getRefundErrorMessage(error: unknown) {
   if (error instanceof ApiError && error.status === 409) {
+    if (error.message.includes("after the event has started")) {
+      return "공연이 시작된 회차는 환불할 수 없습니다.";
+    }
     return "환불할 수 없는 결제 상태입니다. 목록을 새로고침했습니다.";
   }
   return error instanceof Error
