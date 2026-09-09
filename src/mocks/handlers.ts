@@ -49,8 +49,10 @@ const SAMPLE_EVENTS: EventResponse[] = [
 
 const SAMPLE_SCHEDULES: EventScheduleResponse[] = SAMPLE_EVENTS.flatMap(
   (event, index) => {
-    const baseDate = new Date("2026-08-01T10:00:00.000Z");
-    baseDate.setDate(baseDate.getDate() + index);
+    // 회차는 항상 미래여야 선점·환불 흐름을 mock에서 재현할 수 있다. 오늘 기준 7일 뒤부터 배치한다.
+    const baseDate = new Date();
+    baseDate.setUTCHours(10, 0, 0, 0);
+    baseDate.setDate(baseDate.getDate() + 7 + index);
 
     return [0, 1, 2].map((offset) => {
       const startsAt = new Date(baseDate);
@@ -559,6 +561,12 @@ export const handlers = [
     );
     if (!payment) {
       return fail(409, "409", "Approved payment not found.");
+    }
+    const schedule = SAMPLE_SCHEDULES.find(
+      (item) => item.id === reservation.scheduleId,
+    );
+    if (schedule && new Date(schedule.startsAt).getTime() <= Date.now()) {
+      return fail(409, "409", "Refund is not allowed after the event has started.");
     }
 
     payment.status = "CANCELED";

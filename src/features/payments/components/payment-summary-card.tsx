@@ -23,7 +23,8 @@ export function PaymentSummaryCard({
   const badge = STATUS_LABEL[payment.status];
   const seatLabel = formatSeat(payment);
   const methodLabel = formatPaymentMethodLabel(payment);
-  const refundable = payment.status === "APPROVED";
+  const showtimePassed = hasShowtimePassed(payment.scheduleStartsAt);
+  const refundable = payment.status === "APPROVED" && !showtimePassed;
 
   return (
     <li className="rounded-xl border border-zinc-200 bg-white p-4">
@@ -61,9 +62,20 @@ export function PaymentSummaryCard({
             {isRefunding ? "환불 처리 중…" : "환불"}
           </button>
         </div>
+      ) : payment.status === "APPROVED" && showtimePassed ? (
+        <p className="mt-3 text-xs text-zinc-500">공연 시작 후에는 환불할 수 없습니다.</p>
       ) : null}
     </li>
   );
+}
+
+// 서버가 회차 시작 시각 이후 환불을 409로 거절하므로, 화면에서도 같은 기준으로 버튼을 감춘다.
+// 시작 시각을 모르면(null) 서버 판정에 맡기고 버튼은 보여 준다.
+export function hasShowtimePassed(scheduleStartsAt: string | null, now = new Date()) {
+  if (!scheduleStartsAt) return false;
+  const startsAt = new Date(scheduleStartsAt);
+  if (Number.isNaN(startsAt.getTime())) return false;
+  return now.getTime() >= startsAt.getTime();
 }
 
 function formatSeat(payment: PaymentSummary) {
