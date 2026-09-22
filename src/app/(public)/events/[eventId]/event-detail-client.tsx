@@ -6,6 +6,7 @@ import { useEvent, useEventSchedules } from "@/features/events/queries";
 import type { EventScheduleResponse } from "@/features/events/types";
 import { SeatMap } from "@/features/seats/components/seat-map";
 import { useSeats } from "@/features/seats/queries";
+import { getErrorMessage as toErrorMessage } from "@/shared/api/error-message";
 
 export function EventDetailClient({ eventId }: { eventId: number }) {
   const eventQuery = useEvent(eventId);
@@ -163,5 +164,5 @@ function ErrorState({ title, desc }: { title: string; desc: string }) {
 }
 
 function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "잠시 후 다시 시도해 주세요.";
+  return toErrorMessage(error, { fallback: "잠시 후 다시 시도해 주세요." });
 }

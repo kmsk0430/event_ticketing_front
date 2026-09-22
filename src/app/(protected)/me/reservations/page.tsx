@@ -1,12 +1,12 @@
 "use client";
 
-import { ApiError } from "@/shared/api/api-client";
 import { ReservationSummaryCard } from "@/features/reservations/components/reservation-summary-card";
 import {
   useCancelReservation,
   useMyReservations,
 } from "@/features/reservations/queries";
 import { useInfiniteScroll } from "@/shared/hooks/use-infinite-scroll";
+import { getErrorMessage } from "@/shared/api/error-message";
 
 export default function MyReservationsPage() {
   const {
@@ -49,11 +49,9 @@ export default function MyReservationsPage() {
         ) : isError ? (
           <EmptyState
             title="예약을 불러오지 못했어요"
-            desc={
-              error instanceof Error
-                ? error.message
-                : "잠시 후 다시 시도해 주세요."
-            }
+            desc={getErrorMessage(error, {
+              fallback: "잠시 후 다시 시도해 주세요.",
+            })}
           />
         ) : reservations.length === 0 ? (
           <EmptyState
@@ -88,13 +86,11 @@ export default function MyReservationsPage() {
   );
 }
 
+// 409면 서버가 코드별 한글 문구(예: RESERVATION_NOT_CANCELABLE)를 내려주고, 목록은 onError에서 새로고침한다.
 function getCancelErrorMessage(error: unknown) {
-  if (error instanceof ApiError && error.status === 409) {
-    return "이미 만료되었거나 취소할 수 없는 예약입니다. 목록을 새로고침했습니다.";
-  }
-  return error instanceof Error
-    ? error.message
-    : "예약 취소에 실패했습니다. 잠시 후 다시 시도해 주세요.";
+  return getErrorMessage(error, {
+    fallback: "예약 취소에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+  });
 }
 
 function SkeletonList() {

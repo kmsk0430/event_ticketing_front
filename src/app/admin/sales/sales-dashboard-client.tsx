@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSalesSummary } from "@/features/sales/queries";
 import type { SalesGroupBy } from "@/features/sales/types";
+import { getAdminErrorMessage } from "@/shared/api/error-message";
 
 export function SalesDashboardClient() {
   const initial = monthRange(new Date());
@@ -36,7 +37,9 @@ export function SalesDashboardClient() {
         </label>
       </div>
 
-      {query.isError ? <ErrorMessage message={query.error.message} /> : null}
+      {query.isError ? (
+        <ErrorMessage message={getAdminErrorMessage(query.error)} />
+      ) : null}
 
       <section className="mt-6 grid gap-3 sm:grid-cols-3">
         <Metric

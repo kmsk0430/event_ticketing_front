@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { getAdminErrorMessage } from "@/shared/api/error-message";
 import {
   usePaymentLedgerEntries,
   usePaymentReconciliation,
@@ -50,7 +51,7 @@ export function PaymentLedgerClient() {
         <p className="mt-6 text-sm text-zinc-500">원장을 불러오는 중…</p>
       ) : query.isError ? (
         <p className="mt-6 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-          {query.error.message}
+          {getAdminErrorMessage(query.error)}
         </p>
       ) : result?.content.length === 0 ? (
         <p className="mt-6 rounded-lg border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">
@@ -118,7 +119,7 @@ export function PaymentLedgerClient() {
 
       {reconciliation.isError ? (
         <p className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-          {reconciliation.error.message}
+          {getAdminErrorMessage(reconciliation.error)}
         </p>
       ) : null}
       {reconciliation.data ? (

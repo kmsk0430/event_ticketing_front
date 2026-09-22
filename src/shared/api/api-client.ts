@@ -8,6 +8,7 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    readonly detail?: string | null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -49,7 +50,12 @@ export async function apiRequest<T>(
   const payload = (await response.json()) as ApiResponse<T>;
 
   if (!response.ok) {
-    throw new ApiError(payload.message, response.status, payload.code);
+    throw new ApiError(
+      payload.message,
+      response.status,
+      payload.code,
+      payload.detail,
+    );
   }
 
   return { data: payload.data, httpStatus: response.status };

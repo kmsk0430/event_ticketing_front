@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import * as api from "@/features/admin-catalog/api";
 import { buildSeatGridRows } from "@/features/admin-catalog/seat-grid";
+import { getAdminErrorMessage } from "@/shared/api/error-message";
 import {
   useAdminEvents,
   useAdminSchedules,
@@ -686,7 +687,9 @@ function toInputDate(value: string) {
   return value.slice(0, 16);
 }
 function message(error: unknown) {
-  return error instanceof Error ? error.message : "요청을 처리하지 못했습니다.";
+  return getAdminErrorMessage(error, {
+    fallback: "요청을 처리하지 못했습니다.",
+  });
 }
 const inputClass =
   "mt-1 block w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500";

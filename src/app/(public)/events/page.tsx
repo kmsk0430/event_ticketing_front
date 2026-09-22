@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EventCard } from "@/features/events/components/event-card";
 import { useEvents } from "@/features/events/queries";
+import { getErrorMessage } from "@/shared/api/error-message";
 
 const PAGE_SIZE = 8;
 
@@ -28,9 +29,7 @@ export default function EventsPage() {
       <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
         이벤트
       </h1>
-      <p className="mt-1 text-sm text-zinc-500">
-        보고 싶은 공연을 선택하세요.
-      </p>
+      <p className="mt-1 text-sm text-zinc-500">보고 싶은 공연을 선택하세요.</p>
 
       {/* 검색 */}
       <form onSubmit={submitSearch} className="mt-5 flex gap-2">
@@ -55,14 +54,18 @@ export default function EventsPage() {
         ) : isError ? (
           <EmptyState
             title="목록을 불러오지 못했어요"
-            desc={
-              error instanceof Error ? error.message : "잠시 후 다시 시도해 주세요."
-            }
+            desc={getErrorMessage(error, {
+              fallback: "잠시 후 다시 시도해 주세요.",
+            })}
           />
         ) : data.content.length === 0 ? (
           <EmptyState
             title="이벤트가 없어요"
-            desc={title ? `'${title}' 검색 결과가 없습니다.` : "등록된 이벤트가 없습니다."}
+            desc={
+              title
+                ? `'${title}' 검색 결과가 없습니다.`
+                : "등록된 이벤트가 없습니다."
+            }
           />
         ) : (
           <>

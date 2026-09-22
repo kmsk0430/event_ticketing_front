@@ -168,12 +168,14 @@ function ok<T>(data: T) {
   return HttpResponse.json({ code: "200", status: "OK", message: "OK", data });
 }
 
-function fail(status: number, code: string, message: string) {
+// 실제 백엔드 오류 봉투와 같다. message는 한글 사용자 문구, detail은 영어 진단 문장(관리자 화면용).
+function fail(status: number, code: string, message: string, detail?: string) {
   return HttpResponse.json(
     {
       code,
       status,
       message,
+      detail: detail ?? null,
       data: null,
     },
     { status },
@@ -299,9 +301,10 @@ export const handlers = [
     if (!body.loginId || !body.password) {
       return HttpResponse.json(
         {
-          code: "401",
+          code: "LOGIN_FAILED",
           status: "UNAUTHORIZED",
-          message: "Invalid login id or password.",
+          message: "아이디 또는 비밀번호가 올바르지 않습니다.",
+          detail: "Invalid login id or password.",
           data: null,
         },
         { status: 401 },
@@ -333,9 +336,10 @@ export const handlers = [
     if (!mockSessionActive) {
       return HttpResponse.json(
         {
-          code: "401",
+          code: "INVALID_REFRESH_TOKEN",
           status: "UNAUTHORIZED",
-          message: "Refresh token is required.",
+          message: "로그인 정보가 만료되었습니다. 다시 로그인해 주세요.",
+          detail: "Refresh token is required.",
           data: null,
         },
         { status: 401 },
@@ -357,18 +361,18 @@ export const handlers = [
   http.post(`${API_BASE_URL}/reservations/hold`, async ({ request }) => {
     const authorization = request.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) {
-      return fail(401, "401", "Authentication is required.");
+      return fail(401, "UNAUTHORIZED", "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.");
     }
 
     const body = (await request.json()) as HoldReservationRequest;
     const ids = body.scheduleSeatIds ?? (body.scheduleSeatId ? [body.scheduleSeatId] : []);
     if (ids.length < 1 || ids.length > 10 || new Set(ids).size !== ids.length) {
-      return fail(400, "400", "Select 1 to 10 distinct seats.");
+      return fail(400, "INVALID_SEAT_SELECTION", "좌석은 1석 이상 10석까지 중복 없이 선택해 주세요.");
     }
     const seats = ids.map((id) => buildSeats(body.scheduleId).find((item) => item.id === id));
-    if (seats.some((seat) => !seat)) return fail(400, "400", "Seat not found.");
+    if (seats.some((seat) => !seat)) return fail(400, "SCHEDULE_SEAT_NOT_FOUND", "좌석 정보를 찾을 수 없습니다.");
     if (seats.some((seat) => seat?.status !== "AVAILABLE")) {
-      return fail(409, "409", "Seat is already held or reserved.");
+      return fail(409, "SCHEDULE_SEAT_NOT_AVAILABLE", "이미 선점되었거나 예약된 좌석입니다. 좌석 상태를 다시 확인해 주세요.");
     }
 
     const holdExpiredAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
@@ -394,16 +398,16 @@ export const handlers = [
   http.post(`${API_BASE_URL}/payments/toss/ready`, async ({ request }) => {
     const authorization = request.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) {
-      return fail(401, "401", "Authentication is required.");
+      return fail(401, "UNAUTHORIZED", "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.");
     }
 
     const body = (await request.json()) as PaymentReadyRequest;
     const existing = readyPayments.get(body.reservationId);
     if (existing) return ok(existing);
     const reservation = reservations.get(body.reservationId);
-    if (!reservation) return fail(400, "400", "Reservation not found.");
+    if (!reservation) return fail(400, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
     if (reservation.status !== "HOLD" || new Date(reservation.holdExpiredAt).getTime() <= Date.now()) {
-      return fail(409, "409", "Reservation is not payable.");
+      return fail(409, "RESERVATION_NOT_PAYABLE", "결제할 수 없는 예약 상태입니다. 내 예약에서 상태를 확인해 주세요.");
     }
     const ids = reservation.scheduleSeatIds ?? [reservation.scheduleSeatId];
     const amount = buildSeats(reservation.scheduleId).filter((seat) => ids.includes(seat.id))
@@ -438,7 +442,7 @@ export const handlers = [
   http.post(`${API_BASE_URL}/payments/toss/confirm`, async ({ request }) => {
     const authorization = request.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) {
-      return fail(401, "401", "Authentication is required.");
+      return fail(401, "UNAUTHORIZED", "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.");
     }
 
     const body = (await request.json()) as PaymentConfirmRequest;
@@ -447,11 +451,11 @@ export const handlers = [
     );
 
     if (!payment) {
-      return fail(400, "400", "Payment not found.");
+      return fail(400, "PAYMENT_NOT_FOUND", "결제 정보를 찾을 수 없습니다.");
     }
 
     if (payment.amount !== body.amount) {
-      return fail(400, "400", "Payment amount does not match.");
+      return fail(400, "PAYMENT_AMOUNT_MISMATCH", "결제 금액이 주문 금액과 달라 승인하지 않았습니다.");
     }
 
     const response: PaymentResponse = {
@@ -486,7 +490,7 @@ export const handlers = [
   http.get(`${API_BASE_URL}/reservations/me`, ({ request }) => {
     const authorization = request.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) {
-      return fail(401, "401", "Authentication is required.");
+      return fail(401, "UNAUTHORIZED", "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.");
     }
 
     deleteExpiredHolds();
@@ -504,13 +508,13 @@ export const handlers = [
   http.get(`${API_BASE_URL}/reservations/:id`, ({ request, params }) => {
     const authorization = request.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) {
-      return fail(401, "401", "Authentication is required.");
+      return fail(401, "UNAUTHORIZED", "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.");
     }
 
     deleteExpiredHolds();
     const reservation = reservations.get(Number(params.id));
     if (!reservation) {
-      return fail(400, "400", "Reservation not found.");
+      return fail(400, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
     }
 
     const response: ReservationResponse = { ...reservation };
@@ -522,15 +526,15 @@ export const handlers = [
     ({ request, params }) => {
       const authorization = request.headers.get("Authorization");
       if (!authorization?.startsWith("Bearer ")) {
-        return fail(401, "401", "Authentication is required.");
+        return fail(401, "UNAUTHORIZED", "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.");
       }
 
       const reservation = reservations.get(Number(params.id));
       if (!reservation) {
-        return fail(400, "400", "Reservation not found.");
+        return fail(400, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
       }
       if (reservation.status !== "HOLD") {
-        return fail(409, "409", "Only hold reservation can be canceled.");
+        return fail(409, "RESERVATION_NOT_CANCELABLE", "이미 만료되었거나 취소할 수 없는 예약입니다.");
       }
 
       reservation.status = "CANCELED";
@@ -544,7 +548,7 @@ export const handlers = [
   http.get(`${API_BASE_URL}/payments/me`, ({ request }) => {
     const authorization = request.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) {
-      return fail(401, "401", "Authentication is required.");
+      return fail(401, "UNAUTHORIZED", "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.");
     }
 
     const url = new URL(request.url);
@@ -558,16 +562,16 @@ export const handlers = [
   http.post(`${API_BASE_URL}/payments/toss/refund`, async ({ request }) => {
     const authorization = request.headers.get("Authorization");
     if (!authorization?.startsWith("Bearer ")) {
-      return fail(401, "401", "Authentication is required.");
+      return fail(401, "UNAUTHORIZED", "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.");
     }
 
     const body = (await request.json()) as { reservationId: number };
     const reservation = reservations.get(body.reservationId);
     if (!reservation) {
-      return fail(400, "400", "Reservation not found.");
+      return fail(400, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
     }
     if (reservation.status !== "RESERVED") {
-      return fail(409, "409", "Only reserved reservation can be refunded.");
+      return fail(409, "RESERVATION_NOT_REFUNDABLE", "환불할 수 없는 예약 상태입니다.");
     }
 
     const payment = [...payments.values()].find(
@@ -575,13 +579,13 @@ export const handlers = [
         item.reservationId === body.reservationId && item.status === "APPROVED",
     );
     if (!payment) {
-      return fail(409, "409", "Approved payment not found.");
+      return fail(409, "REFUNDABLE_PAYMENT_NOT_FOUND", "환불할 결제를 찾을 수 없습니다. 내 결제 목록을 새로고침해 주세요.");
     }
     const schedule = SAMPLE_SCHEDULES.find(
       (item) => item.id === reservation.scheduleId,
     );
     if (schedule && new Date(schedule.startsAt).getTime() <= Date.now()) {
-      return fail(409, "409", "Refund is not allowed after the event has started.");
+      return fail(409, "REFUND_NOT_ALLOWED_AFTER_START", "공연이 시작된 회차는 환불할 수 없습니다.");
     }
 
     payment.status = "CANCELED";
@@ -628,9 +632,9 @@ export const handlers = [
     if (!found) {
       return HttpResponse.json(
         {
-          code: "400",
+          code: "EVENT_NOT_FOUND",
           status: "BAD_REQUEST",
-          message: "Event not found.",
+          message: "이벤트를 찾을 수 없습니다.",
           data: null,
         },
         { status: 400 },
@@ -653,9 +657,9 @@ export const handlers = [
     if (!found) {
       return HttpResponse.json(
         {
-          code: "400",
+          code: "EVENT_SCHEDULE_NOT_FOUND",
           status: "BAD_REQUEST",
-          message: "Schedule not found.",
+          message: "예매할 수 없는 회차입니다.",
           data: null,
         },
         { status: 400 },
@@ -672,21 +676,21 @@ export const handlers = [
     `${API_BASE_URL}/admin/event-schedules/:id/sections/:section/price`,
     async ({ request, params }) => {
       if (!request.headers.get("Authorization")?.startsWith("Bearer ")) {
-        return fail(401, "401", "Authentication is required.");
+        return fail(401, "UNAUTHORIZED", "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.");
       }
 
       const scheduleId = Number(params.id);
       const section = String(params.section);
       const { price } = (await request.json()) as { price: number };
       if (!Number.isSafeInteger(price) || price <= 0) {
-        return fail(400, "400", "price must be positive");
+        return fail(400, "INVALID_REQUEST", "요청 값이 올바르지 않습니다.", "price must be positive");
       }
 
       const sectionSeats = buildSeats(scheduleId).filter(
         (seat) => seat.section === section,
       );
       if (sectionSeats.length === 0) {
-        return fail(400, "400", "Section not found.");
+        return fail(400, "INVALID_REQUEST", "요청 값이 올바르지 않습니다.", "Section not found.");
       }
       const availableSeats = sectionSeats.filter(
         (seat) => seat.status === "AVAILABLE",
@@ -707,24 +711,25 @@ export const handlers = [
     `${API_BASE_URL}/admin/schedule-seats/:id/price`,
     async ({ request, params }) => {
       if (!request.headers.get("Authorization")?.startsWith("Bearer ")) {
-        return fail(401, "401", "Authentication is required.");
+        return fail(401, "UNAUTHORIZED", "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.");
       }
 
       const scheduleSeatId = Number(params.id);
       const { price } = (await request.json()) as { price: number };
       if (!Number.isSafeInteger(price) || price <= 0) {
-        return fail(400, "400", "price must be positive");
+        return fail(400, "INVALID_REQUEST", "요청 값이 올바르지 않습니다.", "price must be positive");
       }
 
       const scheduleId = Math.floor(scheduleSeatId / 1000);
       const seat = buildSeats(scheduleId).find(
         (item) => item.id === scheduleSeatId,
       );
-      if (!seat) return fail(400, "400", "Schedule seat not found.");
+      if (!seat) return fail(400, "SCHEDULE_SEAT_NOT_FOUND", "좌석 정보를 찾을 수 없습니다.");
       if (seat.status !== "AVAILABLE") {
         return fail(
           409,
-          "409",
+          "SCHEDULE_SEAT_PRICE_LOCKED",
+          "선택 가능 상태의 좌석만 가격을 바꿀 수 있습니다.",
           "Only available schedule seat price can be changed.",
         );
       }
