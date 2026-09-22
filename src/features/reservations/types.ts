@@ -8,16 +8,17 @@ export type ReservationStatus =
 
 export type SeatType = "VIP" | "NORMAL";
 
-export type HoldReservationRequest = {
-  scheduleId: number;
-  scheduleSeatId: number;
-};
+export type HoldReservationRequest = { scheduleId: number } & (
+  | { scheduleSeatIds: number[]; scheduleSeatId?: never }
+  | { scheduleSeatId: number; scheduleSeatIds?: never }
+);
 
 export type HoldReservationResponse = {
   id: number;
   memberId: number;
   scheduleId: number;
   scheduleSeatId: number;
+  scheduleSeatIds?: number[];
   status: "HOLD";
   holdExpiredAt: string;
 };
@@ -28,6 +29,7 @@ export type ReservationResponse = {
   memberId: number;
   scheduleId: number;
   scheduleSeatId: number;
+  scheduleSeatIds?: number[];
   status: ReservationStatus;
   holdExpiredAt: string;
 };
@@ -42,8 +44,10 @@ export type ReservationSummary = {
   scheduleStartsAt: string | null;
   eventTitle: string | null;
   scheduleSeatId: number;
+  scheduleSeatIds?: number[];
   section: string | null;
   rowName: string | null;
   seatNumber: string | null;
   seatType: SeatType | null;
+  seatLabels?: string[];
 };

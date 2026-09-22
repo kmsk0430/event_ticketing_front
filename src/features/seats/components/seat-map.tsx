@@ -14,6 +14,7 @@ import type { SeatResponse, SeatStatus, SeatType } from "../types";
 const SEAT_WIDTH = 28;
 const SEAT_HEIGHT = 24;
 const MAP_PADDING = 36;
+const EMPTY_SELECTION: number[] = [];
 
 type ViewBox = {
   width: number;
@@ -56,23 +57,26 @@ export function SeatMap({
   const authStatus = useAuthStore((state) => state.status);
   const holdMutation = useHoldReservation(scheduleId);
 
-  const selectedSeatId = useSeatSelectionStore((state) =>
-    state.scheduleId === scheduleId ? state.scheduleSeatId : null,
+  const selectedSeatIds = useSeatSelectionStore((state) =>
+    state.scheduleId === scheduleId ? state.scheduleSeatIds : EMPTY_SELECTION,
   );
   const selectSeat = useSeatSelectionStore((state) => state.selectSeat);
   const clearSelection = useSeatSelectionStore((state) => state.clearSelection);
 
   const viewBox = useMemo(() => getViewBox(seats), [seats]);
-  const selectedSeat = seats.find((seat) => seat.id === selectedSeatId);
+  const selectedSeats = seats.filter((seat) =>
+    selectedSeatIds.includes(seat.id),
+  );
   const activeHeldReservation =
     heldReservation?.scheduleId === scheduleId
       ? heldReservation.reservation
       : null;
   const activeHoldError =
     holdError?.scheduleId === scheduleId ? holdError.message : null;
-  const heldSeat = seats.find(
-    (seat) => seat.id === activeHeldReservation?.scheduleSeatId,
-  );
+  const heldSeatIds =
+    activeHeldReservation?.scheduleSeatIds ??
+    (activeHeldReservation ? [activeHeldReservation.scheduleSeatId] : []);
+  const heldSeats = seats.filter((seat) => heldSeatIds.includes(seat.id));
   const remainingMs = useHoldRemainingMs(
     activeHeldReservation?.holdExpiredAt ?? null,
   );
@@ -104,7 +108,7 @@ export function SeatMap({
   };
 
   const holdSelectedSeat = async () => {
-    if (!selectedSeat) return;
+    if (selectedSeats.length === 0) return;
 
     if (authStatus !== "authenticated") {
       router.push(`/login?next=${encodeURIComponent(pathname)}`);
@@ -116,9 +120,10 @@ export function SeatMap({
     try {
       const reservation = await holdMutation.mutateAsync({
         scheduleId,
-        scheduleSeatId: selectedSeat.id,
+        scheduleSeatIds: selectedSeats.map((seat) => seat.id),
       });
       setHeldReservation({ scheduleId, reservation });
+      clearSelection();
       router.push(`/checkout/${reservation.id}`);
     } catch (error) {
       setHoldError({ scheduleId, message: getHoldErrorMessage(error) });
@@ -222,11 +227,19 @@ export function SeatMap({
               </text>
 
               {seats.map((seat) => {
-                const selected = seat.id === selectedSeatId;
+                const selected = selectedSeatIds.includes(seat.id);
                 const disabled = seat.status !== "AVAILABLE";
+                // 새로고침으로 사용 불가로 바뀐 좌석도 이미 선택된 상태면 해제는 허용한다.
+                const clickable =
+                  !holdMutation.isPending && (!disabled || selected);
+                const seatLabel = `${seat.section} ${seat.rowName}열 ${seat.seatNumber}번 · ${seat.seatType} · ${formatPrice(seat.price)} · ${getStatusLabel(seat.status)}`;
                 return (
                   <g key={seat.id}>
                     <rect
+                      role="button"
+                      aria-label={seatLabel}
+                      aria-pressed={selected}
+                      aria-disabled={!clickable}
                       x={seat.x}
                       y={seat.y}
                       width={SEAT_WIDTH}
@@ -237,23 +250,15 @@ export function SeatMap({
                       strokeWidth={selected ? 4 : 1.5}
                       opacity={disabled ? 0.72 : 1}
                       className={
-                        disabled ? "cursor-not-allowed" : "cursor-pointer"
+                        clickable ? "cursor-pointer" : "cursor-not-allowed"
                       }
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={() => {
-                        if (disabled) return;
-                        if (selected) {
-                          clearSelection();
-                          return;
-                        }
+                        if (!clickable) return;
                         selectSeat(scheduleId, seat.id);
                       }}
                     >
-                      <title>
-                        {seat.section} {seat.rowName}열 {seat.seatNumber}번 ·{" "}
-                        {seat.seatType} · {formatPrice(seat.price)} ·{" "}
-                        {getStatusLabel(seat.status)}
-                      </title>
+                      <title>{seatLabel}</title>
                     </rect>
                     <text
                       x={seat.x + SEAT_WIDTH / 2}
@@ -276,15 +281,29 @@ export function SeatMap({
 
       <aside className="rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="text-sm font-bold text-zinc-900">선택 좌석</h2>
-        {selectedSeat ? (
-          <div className="mt-3 rounded-lg bg-indigo-50 p-3 text-sm">
-            <p className="font-bold text-indigo-950">
-              {selectedSeat.section} {selectedSeat.rowName}열{" "}
-              {selectedSeat.seatNumber}번
-            </p>
-            <p className="mt-1 text-indigo-700">{selectedSeat.seatType}</p>
-            <p className="mt-2 text-base font-bold text-indigo-950">
-              {formatPrice(selectedSeat.price)}
+        <p className="mt-2 text-xs text-zinc-500">
+          최대 10석 · 다시 누르면 선택 해제
+        </p>
+        {selectedSeats.length > 0 ? (
+          <div className="mt-3 space-y-2">
+            {selectedSeats.map((seat) => (
+              <div
+                key={seat.id}
+                className="rounded-lg bg-indigo-50 p-3 text-sm"
+              >
+                <p className="font-bold text-indigo-950">
+                  {seat.section} {seat.rowName}열 {seat.seatNumber}번
+                </p>
+                <p className="text-indigo-700">
+                  {seat.seatType} · {formatPrice(seat.price)}
+                </p>
+              </div>
+            ))}
+            <p className="font-bold">
+              총 {selectedSeats.length}석 ·{" "}
+              {formatPrice(
+                selectedSeats.reduce((sum, seat) => sum + seat.price, 0),
+              )}
             </p>
           </div>
         ) : (
@@ -294,7 +313,11 @@ export function SeatMap({
         <button
           type="button"
           onClick={holdSelectedSeat}
-          disabled={!selectedSeat || holdMutation.isPending}
+          disabled={
+            selectedSeats.length === 0 ||
+            selectedSeats.some((seat) => seat.status !== "AVAILABLE") ||
+            holdMutation.isPending
+          }
           className="mt-4 w-full rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-zinc-300"
         >
           {holdMutation.isPending ? "선점 중..." : "좌석 선점"}
@@ -318,11 +341,11 @@ export function SeatMap({
             <p className="mt-1 text-amber-800">
               예약 #{activeHeldReservation.id}
             </p>
-            {heldSeat ? (
-              <p className="mt-1 text-amber-800">
-                {heldSeat.section} {heldSeat.rowName}열 {heldSeat.seatNumber}번
+            {heldSeats.map((seat) => (
+              <p key={seat.id} className="mt-1 text-amber-800">
+                {seat.section} {seat.rowName}열 {seat.seatNumber}번
               </p>
-            ) : null}
+            ))}
             <p className="mt-2 font-semibold text-amber-950">
               남은 시간 {formatRemainingTime(remainingMs)}
             </p>

@@ -21,7 +21,7 @@ export function PaymentSummaryCard({
   isRefunding: boolean;
 }) {
   const badge = STATUS_LABEL[payment.status];
-  const seatLabel = formatSeat(payment);
+  const seatLabel = payment.seatLabels?.join(", ") || formatSeat(payment);
   const methodLabel = formatPaymentMethodLabel(payment);
   const showtimePassed = hasShowtimePassed(payment.scheduleStartsAt);
   const refundable = payment.status === "APPROVED" && !showtimePassed;

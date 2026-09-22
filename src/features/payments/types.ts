@@ -82,6 +82,7 @@ export type PaymentSummary = {
   rowName: string | null;
   seatNumber: string | null;
   seatType: SeatType | null;
+  seatLabels?: string[];
   // 목록에서 보여줄 결제 수단 요약. 상세(PaymentResponse)보다 축약된 부분집합이다.
   method: string | null;
   cardIssuerCode: string | null;

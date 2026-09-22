@@ -16,3 +16,13 @@ describe("seat selection store", () => {
     expect(store.getState().scheduleSeatId).toBeNull();
   });
 });
+
+it("keeps at most ten seats and resets selection when changing schedules", () => {
+  const store = createSeatSelectionStore();
+  for (let id = 1; id <= 11; id++) store.getState().selectSeat(1, id);
+  expect(store.getState().scheduleSeatIds).toHaveLength(10);
+  store.getState().selectSeat(1, 2);
+  expect(store.getState().scheduleSeatIds).not.toContain(2);
+  store.getState().selectSeat(2, 20);
+  expect(store.getState().scheduleSeatIds).toEqual([20]);
+});
