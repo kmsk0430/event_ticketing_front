@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AdminSeatPriceEditor } from "@/features/seats/components/admin-seat-price-editor";
 import { useSeats } from "@/features/seats/queries";
+import { getAdminErrorMessage } from "@/shared/api/error-message";
 
 export function AdminSeatPricePageClient({
   scheduleId,
@@ -33,11 +34,9 @@ export function AdminSeatPricePageClient({
           <div className="h-[500px] animate-pulse rounded-xl bg-zinc-100" />
         ) : seatsQuery.isError ? (
           <StateMessage
-            message={
-              seatsQuery.error instanceof Error
-                ? seatsQuery.error.message
-                : "좌석을 불러오지 못했습니다."
-            }
+            message={getAdminErrorMessage(seatsQuery.error, {
+              fallback: "좌석을 불러오지 못했습니다.",
+            })}
             error
           />
         ) : seatsQuery.data.length === 0 ? (

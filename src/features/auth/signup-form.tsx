@@ -9,8 +9,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { login, signup } from "@/features/auth/api";
 import { safeAuthRedirect, withNext } from "@/features/auth/redirect";
-import { ApiError } from "@/shared/api/api-client";
 import { useAuthStore } from "@/stores/auth-store";
+import { getErrorMessage } from "@/shared/api/error-message";
 
 const signupSchema = z.object({
   loginId: z.string().trim().min(1, "아이디를 입력하세요."),
@@ -40,7 +40,11 @@ export function SignupForm({ next }: { next: string }) {
   const signupMutation = useMutation({
     mutationFn: async (values: SignupFormValues) => {
       await signup(values);
-      return login({ loginId: values.loginId, password: values.password, rememberMe: false });
+      return login({
+        loginId: values.loginId,
+        password: values.password,
+        rememberMe: false,
+      });
     },
     onSuccess: ({ accessToken }) => {
       useAuthStore.getState().setAuth(accessToken);
@@ -84,9 +88,10 @@ export function SignupForm({ next }: { next: string }) {
           role="alert"
           className="rounded-xl bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
         >
-          {error instanceof ApiError
-            ? error.message
-            : "회원가입 요청에 실패했습니다."}
+          {getErrorMessage(error, {
+            fallback:
+              "회원가입 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+          })}
         </p>
       )}
 

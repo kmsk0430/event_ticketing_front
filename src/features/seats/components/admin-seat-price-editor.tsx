@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ApiError } from "@/shared/api/api-client";
 import { useUpdateSeatPrice, useUpdateSectionPrice } from "../queries";
 import type { SeatResponse, SeatStatus, SeatType } from "../types";
+import { getAdminErrorMessage } from "@/shared/api/error-message";
 
 const SEAT_WIDTH = 28;
 const SEAT_HEIGHT = 24;
@@ -302,11 +302,13 @@ function seatLabel(seat: SeatResponse) {
   return `${seat.section} ${seat.rowName}열 ${seat.seatNumber}번`;
 }
 function getMutationError(error: unknown) {
-  if (error instanceof ApiError && error.status === 409)
-    return "좌석 상태가 변경되어 가격을 수정할 수 없습니다. 최신 상태를 확인해 주세요.";
-  return error instanceof Error
-    ? error.message
-    : "가격 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.";
+  return getAdminErrorMessage(error, {
+    byCode: {
+      SCHEDULE_SEAT_PRICE_LOCKED:
+        "좌석 상태가 변경되어 가격을 수정할 수 없습니다. 최신 상태를 확인해 주세요.",
+    },
+    fallback: "가격 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+  });
 }
 function getViewBox(seats: SeatResponse[]) {
   if (seats.length === 0) return { width: 720, height: 420 };

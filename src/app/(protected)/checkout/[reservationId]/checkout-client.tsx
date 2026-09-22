@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useReadyTossPayment } from "@/features/payments/queries";
 import type { PaymentReadyResponse } from "@/features/payments/types";
+import { getErrorMessage } from "@/shared/api/error-message";
 
 export function CheckoutClient({ reservationId }: { reservationId: number }) {
   const readyMutation = useReadyTossPayment();
@@ -123,11 +124,9 @@ export function CheckoutClient({ reservationId }: { reservationId: number }) {
 
         {readyMutation.error ? (
           <ErrorBox
-            message={
-              readyMutation.error instanceof Error
-                ? readyMutation.error.message
-                : "결제 준비에 실패했습니다."
-            }
+            message={getErrorMessage(readyMutation.error, {
+              fallback: "결제 준비에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+            })}
           />
         ) : null}
       </section>

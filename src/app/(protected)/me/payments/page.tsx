@@ -1,12 +1,12 @@
 "use client";
 
-import { ApiError } from "@/shared/api/api-client";
 import { PaymentSummaryCard } from "@/features/payments/components/payment-summary-card";
 import {
   useMyPayments,
   useRefundTossPayment,
 } from "@/features/payments/queries";
 import { useInfiniteScroll } from "@/shared/hooks/use-infinite-scroll";
+import { getErrorMessage } from "@/shared/api/error-message";
 
 export default function MyPaymentsPage() {
   const {
@@ -49,11 +49,9 @@ export default function MyPaymentsPage() {
         ) : isError ? (
           <EmptyState
             title="결제를 불러오지 못했어요"
-            desc={
-              error instanceof Error
-                ? error.message
-                : "잠시 후 다시 시도해 주세요."
-            }
+            desc={getErrorMessage(error, {
+              fallback: "잠시 후 다시 시도해 주세요.",
+            })}
           />
         ) : payments.length === 0 ? (
           <EmptyState
@@ -91,16 +89,12 @@ export default function MyPaymentsPage() {
   );
 }
 
+// 서버가 REFUND_NOT_ALLOWED_AFTER_START, RESERVATION_NOT_REFUNDABLE 등 코드별 한글 문구를 내려준다.
+// 이전처럼 영어 메시지 문자열을 매칭하지 않는다.
 function getRefundErrorMessage(error: unknown) {
-  if (error instanceof ApiError && error.status === 409) {
-    if (error.message.includes("after the event has started")) {
-      return "공연이 시작된 회차는 환불할 수 없습니다.";
-    }
-    return "환불할 수 없는 결제 상태입니다. 목록을 새로고침했습니다.";
-  }
-  return error instanceof Error
-    ? error.message
-    : "환불에 실패했습니다. 잠시 후 다시 시도해 주세요.";
+  return getErrorMessage(error, {
+    fallback: "환불에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+  });
 }
 
 function SkeletonList() {

@@ -11,6 +11,7 @@ import type {
   PaymentResponse,
 } from "@/features/payments/types";
 import { useReservation } from "@/features/reservations/queries";
+import { getErrorMessage } from "@/shared/api/error-message";
 
 export function TossSuccessClient({
   paymentKey,
@@ -43,11 +44,10 @@ export function TossSuccessClient({
         ) : confirmQuery.isError ? (
           <Message
             tone="error"
-            text={
-              confirmQuery.error instanceof Error
-                ? confirmQuery.error.message
-                : "결제 승인에 실패했습니다."
-            }
+            text={getErrorMessage(confirmQuery.error, {
+              fallback:
+                "결제 승인 결과를 확인하지 못했습니다. 다시 결제하지 말고 내 결제에서 상태를 확인해 주세요.",
+            })}
           />
         ) : confirmQuery.data ? (
           <ConfirmOutcome outcome={confirmQuery.data} />

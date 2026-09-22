@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useEventSchedules, useEvents } from "@/features/events/queries";
+import { getAdminErrorMessage } from "@/shared/api/error-message";
 
 export function AdminSchedulesClient() {
   const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
@@ -104,7 +105,9 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "잠시 후 다시 시도해 주세요.";
+  return getAdminErrorMessage(error, {
+    fallback: "잠시 후 다시 시도해 주세요.",
+  });
 }
 function ErrorMessage({ message }: { message: string }) {
   return (

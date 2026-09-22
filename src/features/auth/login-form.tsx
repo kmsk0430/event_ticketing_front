@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { ApiError } from "@/shared/api/api-client";
 import { useAuth } from "@/features/auth/use-auth";
 import { safeAuthRedirect, withNext } from "@/features/auth/redirect";
+import { getErrorMessage } from "@/shared/api/error-message";
 
 const loginSchema = z.object({
   loginId: z.string().trim().min(1, "아이디를 입력하세요."),
@@ -88,9 +88,10 @@ export function LoginForm({ next }: { next: string }) {
           role="alert"
           className="rounded-xl bg-rose-50 px-3.5 py-3 text-sm text-rose-700"
         >
-          {loginError instanceof ApiError
-            ? loginError.message
-            : "로그인 요청에 실패했습니다."}
+          {getErrorMessage(loginError, {
+            byStatus: { 401: "아이디 또는 비밀번호가 올바르지 않습니다." },
+            fallback: "로그인 요청에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+          })}
         </p>
       )}
 

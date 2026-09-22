@@ -6,10 +6,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useHoldReservation } from "@/features/reservations/queries";
 import type { HoldReservationResponse } from "@/features/reservations/types";
 import { useSeatSelectionStore } from "@/providers/seat-selection-provider";
-import { ApiError } from "@/shared/api/api-client";
 import { queryKeys } from "@/shared/api/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
 import type { SeatResponse, SeatStatus, SeatType } from "../types";
+import { getErrorMessage } from "@/shared/api/error-message";
 
 const SEAT_WIDTH = 28;
 const SEAT_HEIGHT = 24;
@@ -390,17 +390,14 @@ function formatPrice(price: number) {
 }
 
 function getHoldErrorMessage(error: unknown) {
-  if (error instanceof ApiError && error.status === 409) {
-    return "이미 선점되었거나 예약된 좌석입니다. 좌석 상태를 다시 확인해 주세요.";
-  }
-
-  if (error instanceof ApiError && error.status === 401) {
-    return "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.";
-  }
-
-  return error instanceof Error
-    ? error.message
-    : "좌석 선점에 실패했습니다. 잠시 후 다시 시도해 주세요.";
+  return getErrorMessage(error, {
+    // 좌석 충돌은 서버 문구 대신 좌석맵 맥락의 문구를 쓴다. 401·기타는 공통 문구.
+    byCode: {
+      SCHEDULE_SEAT_NOT_AVAILABLE:
+        "이미 선점되었거나 예약된 좌석입니다. 좌석 상태를 다시 확인해 주세요.",
+    },
+    fallback: "좌석 선점에 실패했습니다. 잠시 후 다시 시도해 주세요.",
+  });
 }
 
 function LegendItem({ color, label }: { color: string; label: string }) {

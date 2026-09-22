@@ -294,3 +294,13 @@ CANCELED / REFUNDED      → 중단, 보상 취소 안내 (영구 오류로 결�
 ### 다중 좌석 예약
 
 좌석 선택 상태는 `scheduleSeatIds` 배열이다. 같은 좌석을 다시 누르면 개별 해제하고 회차가 바뀌면 선택을 초기화한다. 최대 10석을 한 번에 선택하며 `POST /reservations/hold`에 `{ scheduleId, scheduleSeatIds }`를 보낸다. 서버가 전부 선점한 경우에만 예약 ID 하나를 반환한다. 선택한 좌석 합계를 결제하고 예약 단위로 취소·환불한다. 목록은 `seatLabels`로 전체 좌석을 표시하며 이전 응답은 기존 단일 좌석 표시로 대체한다. 새로고침으로 선택 좌석이 사용 불가로 바뀌면 새로 선택은 막지만 해제는 허용해 선점 버튼을 다시 살릴 수 있게 한다. 좌석 `rect`는 `role="button"`과 `aria-label`을 가져 화면 읽기 도구와 테스트가 좌석 이름으로 찾는다.
+
+### 오류 메시지
+
+백엔드 오류 응답은 `{ code, status, message }`이고 `code`는 백엔드 `ErrorCode` 이름이다(`event_ticketing/docs/error-codes.md`). 도메인 코드의 `message`는 서버가 내려주는 사용자용 한글 문구라 그대로 보여 준다. 폴백 코드(`CONFLICT`, `INVALID_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `INTERNAL_ERROR`)의 `message`는 영어 진단 문장이므로 노출하지 않고 HTTP 상태별 기본 문구로 대체한다.
+
+사용자 화면은 `getErrorMessage(error, { byCode, byStatus, fallback })`(`src/shared/api/error-message.ts`) 하나로 문구를 정한다. 우선순위는 byCode → byStatus → 서버 한글 message → 상태 기본 문구 → fallback이다. 화면 맥락에 맞게 바꿀 코드만 `byCode`로 덮어쓴다(좌석맵의 `SCHEDULE_SEAT_NOT_AVAILABLE`, 로그인 폼의 401). 네트워크 오류 같은 비 `ApiError`는 원문을 노출하지 않고 fallback을 쓴다. 이전처럼 `error.message` 문자열을 매칭해 분기하지 않는다. 
+
+오류 응답에는 `detail`(영어 진단 문장)이 함께 온다. 관리자 화면은 `getAdminErrorMessage`로 "한글 문구 (영어 진단)" 형태를 보여 주어 운영자가 원인을 바로 볼 수 있게 하고, 사용자 화면은 `detail`을 쓰지 않는다. 로그인 실패는 서버가 `LOGIN_FAILED`와 한글 문구를 내려준다.
+
+MSW 목은 실제 백엔드와 같은 코드 이름·한글 문구·`detail`을 내려준다.
