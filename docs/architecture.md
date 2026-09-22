@@ -290,3 +290,7 @@ CANCELED / REFUNDED      → 중단, 보상 취소 안내 (영구 오류로 결�
 - 라우트 가드는 클라이언트(`<AuthGuard>` in `(protected)` layout).
 - 공개 조회=`apiClient`, 인증 호출=클라이언트+`authedClient`.
 - Next 16 버전 민감 API는 번들 문서 확인 후 확정.
+
+### 다중 좌석 예약
+
+좌석 선택 상태는 `scheduleSeatIds` 배열이다. 같은 좌석을 다시 누르면 개별 해제하고 회차가 바뀌면 선택을 초기화한다. 최대 10석을 한 번에 선택하며 `POST /reservations/hold`에 `{ scheduleId, scheduleSeatIds }`를 보낸다. 서버가 전부 선점한 경우에만 예약 ID 하나를 반환한다. 선택한 좌석 합계를 결제하고 예약 단위로 취소·환불한다. 목록은 `seatLabels`로 전체 좌석을 표시하며 이전 응답은 기존 단일 좌석 표시로 대체한다. 새로고침으로 선택 좌석이 사용 불가로 바뀌면 새로 선택은 막지만 해제는 허용해 선점 버튼을 다시 살릴 수 있게 한다. 좌석 `rect`는 `role="button"`과 `aria-label`을 가져 화면 읽기 도구와 테스트가 좌석 이름으로 찾는다.

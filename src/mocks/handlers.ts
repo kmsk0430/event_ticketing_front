@@ -71,6 +71,7 @@ type MockReservation = {
   memberId: number;
   scheduleId: number;
   scheduleSeatId: number;
+  scheduleSeatIds?: number[];
   status: ReservationStatus;
   holdExpiredAt: string;
 };
@@ -208,6 +209,11 @@ function toReservationSummary(
     holdExpiredAt: reservation.holdExpiredAt,
     scheduleId: reservation.scheduleId,
     scheduleSeatId: reservation.scheduleSeatId,
+    scheduleSeatIds: reservation.scheduleSeatIds,
+    seatLabels: (reservation.scheduleSeatIds ?? [reservation.scheduleSeatId]).map((id) => {
+      const seat = seatDisplay(reservation.scheduleId, id);
+      return `${seat.section} ${seat.rowName}열 ${seat.seatNumber}번`;
+    }),
     ...seatDisplay(reservation.scheduleId, reservation.scheduleSeatId),
   };
 }
@@ -239,6 +245,12 @@ function toPaymentSummary(payment: MockPayment): PaymentSummary {
         seatNumber: null,
         seatType: null,
       };
+  const seatLabels = reservation
+    ? (reservation.scheduleSeatIds ?? [reservation.scheduleSeatId]).map((id) => {
+        const seat = seatDisplay(reservation.scheduleId, id);
+        return `${seat.section} ${seat.rowName}열 ${seat.seatNumber}번`;
+      })
+    : undefined;
 
   return {
     paymentId: payment.paymentId,
@@ -248,6 +260,7 @@ function toPaymentSummary(payment: MockPayment): PaymentSummary {
     status: payment.status,
     provider: "TOSS",
     ...display,
+    seatLabels,
     method: MOCK_CARD.method,
     cardIssuerCode: MOCK_CARD.cardIssuerCode,
     cardIssuerName: MOCK_CARD.cardIssuerName,
@@ -348,15 +361,13 @@ export const handlers = [
     }
 
     const body = (await request.json()) as HoldReservationRequest;
-    const seat = buildSeats(body.scheduleId).find(
-      (item) => item.id === body.scheduleSeatId,
-    );
-
-    if (!seat) {
-      return fail(400, "400", "Seat not found.");
+    const ids = body.scheduleSeatIds ?? (body.scheduleSeatId ? [body.scheduleSeatId] : []);
+    if (ids.length < 1 || ids.length > 10 || new Set(ids).size !== ids.length) {
+      return fail(400, "400", "Select 1 to 10 distinct seats.");
     }
-
-    if (seat.status !== "AVAILABLE") {
+    const seats = ids.map((id) => buildSeats(body.scheduleId).find((item) => item.id === id));
+    if (seats.some((seat) => !seat)) return fail(400, "400", "Seat not found.");
+    if (seats.some((seat) => seat?.status !== "AVAILABLE")) {
       return fail(409, "409", "Seat is already held or reserved.");
     }
 
@@ -365,16 +376,16 @@ export const handlers = [
       id: reservationSequence,
       memberId: 1,
       scheduleId: body.scheduleId,
-      scheduleSeatId: body.scheduleSeatId,
+      scheduleSeatId: ids[0],
+      scheduleSeatIds: ids,
       status: "HOLD",
       holdExpiredAt,
     };
 
     reservationSequence += 1;
-    heldSeats.set(body.scheduleSeatId, {
-      reservationId: reservation.id,
-      holdExpiredAt,
-    });
+    for (const id of ids) {
+      heldSeats.set(id, { reservationId: reservation.id, holdExpiredAt });
+    }
     reservations.set(reservation.id, { ...reservation });
 
     return ok(reservation);
@@ -390,17 +401,19 @@ export const handlers = [
     const existing = readyPayments.get(body.reservationId);
     if (existing) return ok(existing);
     const reservation = reservations.get(body.reservationId);
-    const seat = reservation
-      ? buildSeats(reservation.scheduleId).find(
-          (item) => item.id === reservation.scheduleSeatId,
-        )
-      : undefined;
+    if (!reservation) return fail(400, "400", "Reservation not found.");
+    if (reservation.status !== "HOLD" || new Date(reservation.holdExpiredAt).getTime() <= Date.now()) {
+      return fail(409, "409", "Reservation is not payable.");
+    }
+    const ids = reservation.scheduleSeatIds ?? [reservation.scheduleSeatId];
+    const amount = buildSeats(reservation.scheduleId).filter((seat) => ids.includes(seat.id))
+      .reduce((sum, seat) => sum + seat.price, 0);
 
     const payment: PaymentReadyResponse = {
       paymentId: paymentSequence,
       reservationId: body.reservationId,
       orderId: `reservation-${body.reservationId}-order`,
-      amount: seat?.price ?? 10000,
+      amount,
       status: "READY",
       clientKey: TOSS_CLIENT_KEY,
       orderName: `Reservation ${body.reservationId}`,
@@ -461,8 +474,10 @@ export const handlers = [
     const reservation = reservations.get(payment.reservationId);
     if (reservation) {
       reservation.status = "RESERVED";
-      heldSeats.delete(reservation.scheduleSeatId);
-      reservedSeats.add(reservation.scheduleSeatId);
+      for (const id of reservation.scheduleSeatIds ?? [reservation.scheduleSeatId]) {
+        heldSeats.delete(id);
+        reservedSeats.add(id);
+      }
     }
 
     return ok(response);
@@ -519,7 +534,7 @@ export const handlers = [
       }
 
       reservation.status = "CANCELED";
-      heldSeats.delete(reservation.scheduleSeatId);
+      for (const id of reservation.scheduleSeatIds ?? [reservation.scheduleSeatId]) heldSeats.delete(id);
 
       const response: ReservationResponse = { ...reservation };
       return ok(response);
@@ -571,7 +586,7 @@ export const handlers = [
 
     payment.status = "CANCELED";
     reservation.status = "REFUNDED";
-    reservedSeats.delete(reservation.scheduleSeatId);
+    for (const id of reservation.scheduleSeatIds ?? [reservation.scheduleSeatId]) reservedSeats.delete(id);
 
     const response: PaymentResponse = {
       paymentId: payment.paymentId,

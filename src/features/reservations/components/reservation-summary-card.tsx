@@ -24,7 +24,7 @@ export function ReservationSummaryCard({
   isCancelling: boolean;
 }) {
   const badge = STATUS_LABEL[reservation.status];
-  const seatLabel = formatSeat(reservation);
+  const seatLabel = reservation.seatLabels?.join(", ") || formatSeat(reservation);
 
   return (
     <li className="rounded-xl border border-zinc-200 bg-white p-4">
