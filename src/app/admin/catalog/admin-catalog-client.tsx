@@ -1,8 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import * as api from "@/features/admin-catalog/api";
-import { buildSeatGridRows } from "@/features/admin-catalog/seat-grid";
 import { getAdminErrorMessage } from "@/shared/api/error-message";
 import {
   useAdminEvents,
@@ -12,12 +12,10 @@ import {
   useCatalogMutation,
 } from "@/features/admin-catalog/queries";
 import {
-  VENUE_SEAT_TYPES,
   type AdminEvent,
   type AdminSchedule,
   type AdminVenue,
   type AdminVenueSeat,
-  type VenueSeatType,
 } from "@/features/admin-catalog/types";
 
 export function AdminCatalogClient() {
@@ -72,19 +70,12 @@ export function AdminCatalogClient() {
           onChange={setVenueId}
         />
         {activeVenueId != null ? (
-          <SeatGridForm
+          <VenueSeatSummary
             venueId={activeVenueId}
-            existingSeats={seatsQuery.data ?? []}
+            seats={seatsQuery.data ?? []}
+            loading={seatsQuery.isPending}
           />
         ) : null}
-        <div className="mt-3 space-y-2">
-          {(seatsQuery.data ?? []).map((seat) => (
-            <SeatEditor key={seat.id} seat={seat} />
-          ))}
-          {!seatsQuery.isPending && (seatsQuery.data ?? []).length === 0 && (
-            <Empty text="등록된 좌석이 없습니다." />
-          )}
-        </div>
       </CatalogSection>
 
       <CatalogSection
@@ -130,6 +121,65 @@ export function AdminCatalogClient() {
   );
 }
 
+// 좌석은 개별 폼으로 고치지 않는다. 구역별 집계만 보여 주고 배치 편집기로 보낸다.
+function VenueSeatSummary({
+  venueId,
+  seats,
+  loading,
+}: {
+  venueId: number;
+  seats: AdminVenueSeat[];
+  loading: boolean;
+}) {
+  const bySection = new Map<string, { total: number; active: number }>();
+  for (const seat of seats) {
+    const entry = bySection.get(seat.section) ?? { total: 0, active: 0 };
+    entry.total += 1;
+    if (seat.active) entry.active += 1;
+    bySection.set(seat.section, entry);
+  }
+  const rows = [...bySection.entries()].sort(([a], [b]) => a.localeCompare(b));
+  return (
+    <div className="mt-3 rounded-xl border border-zinc-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-bold text-zinc-900">
+            좌석 {seats.filter((seat) => seat.active).length}석
+            {seats.length !== seats.filter((seat) => seat.active).length
+              ? ` (비활성 ${seats.length - seats.filter((seat) => seat.active).length}석)`
+              : ""}
+          </p>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            좌석 추가·이동·등급 변경은 배치 편집기에서 캔버스로 합니다.
+          </p>
+        </div>
+        <Link
+          href={`/admin/venues/${venueId}/layout`}
+          className="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-bold text-white hover:bg-indigo-700"
+        >
+          배치 편집기 열기
+        </Link>
+      </div>
+      {loading ? (
+        <p className="mt-3 text-xs text-zinc-400">불러오는 중…</p>
+      ) : rows.length === 0 ? (
+        <p className="mt-3 text-xs text-zinc-500">
+          등록된 좌석이 없습니다. 배치 편집기에서 템플릿으로 구역을 만들어 보세요.
+        </p>
+      ) : (
+        <ul className="mt-3 flex flex-wrap gap-2 text-xs">
+          {rows.map(([section, counts]) => (
+            <li key={section} className="rounded-full bg-zinc-100 px-2.5 py-1 text-zinc-700">
+              <span className="font-bold">{section}</span> {counts.active}
+              {counts.total !== counts.active ? `/${counts.total}` : ""}석
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function VenueEditor({ venue }: { venue: AdminVenue }) {
   const update = useCatalogMutation((body: { name: string; address: string }) =>
     api.updateVenue(venue.id, body),
@@ -154,67 +204,6 @@ function VenueEditor({ venue }: { venue: AdminVenue }) {
         label="주소"
         defaultValue={venue.address ?? ""}
       />
-    </EditorForm>
-  );
-}
-
-function SeatEditor({ seat }: { seat: AdminVenueSeat }) {
-  const update = useCatalogMutation(
-    (body: Parameters<typeof api.updateVenueSeat>[2]) =>
-      api.updateVenueSeat(seat.venueId, seat.id, body),
-  );
-  const deactivate = useCatalogMutation(() =>
-    api.deactivateVenueSeat(seat.venueId, seat.id),
-  );
-  return (
-    <EditorForm
-      compact
-      active={seat.active}
-      busy={update.isPending || deactivate.isPending}
-      error={update.error ?? deactivate.error}
-      onDeactivate={() => deactivate.mutate(undefined)}
-      onSubmit={(form) =>
-        update.mutate({
-          section: field(form, "section"),
-          rowName: field(form, "rowName"),
-          seatNumber: field(form, "seatNumber"),
-          x: numberField(form, "x"),
-          y: numberField(form, "y"),
-          seatType: field(form, "seatType") as VenueSeatType,
-        })
-      }
-    >
-      <TextInput name="section" label="구역" defaultValue={seat.section} />
-      <TextInput name="rowName" label="열" defaultValue={seat.rowName} />
-      <TextInput
-        name="seatNumber"
-        label="번호"
-        defaultValue={seat.seatNumber}
-      />
-      <TextInput
-        name="x"
-        label="X"
-        type="number"
-        defaultValue={String(seat.x)}
-      />
-      <TextInput
-        name="y"
-        label="Y"
-        type="number"
-        defaultValue={String(seat.y)}
-      />
-      <label className="text-xs font-semibold text-zinc-600">
-        등급
-        <select
-          name="seatType"
-          defaultValue={seat.seatType}
-          className={inputClass}
-        >
-          {VENUE_SEAT_TYPES.map((type) => (
-            <option key={type}>{type}</option>
-          ))}
-        </select>
-      </label>
     </EditorForm>
   );
 }
@@ -324,69 +313,6 @@ function VenueCreateForm() {
     >
       <TextInput name="name" label="이름" />
       <TextInput name="address" label="주소" />
-    </CreateForm>
-  );
-}
-
-function SeatGridForm({
-  venueId,
-  existingSeats,
-}: {
-  venueId: number;
-  existingSeats: AdminVenueSeat[];
-}) {
-  const create = useCatalogMutation((form: HTMLFormElement) =>
-    api.createSeatGrid(
-      venueId,
-      buildSeatGridRows(
-        {
-          section: field(form, "section"),
-          rows: numberField(form, "rows"),
-          seatsPerRow: numberField(form, "seatsPerRow"),
-          seatType: field(form, "seatType") as VenueSeatType,
-        },
-        existingSeats,
-      ),
-    ),
-  );
-  return (
-    <CreateForm
-      title="좌석 그리드 추가"
-      description="구역 하나를 열 수 × 열당 좌석 수로 만듭니다. 열 이름은 1부터, 좌석 번호는 열마다 1부터 매기고 좌석 위치는 자동으로 배치됩니다. 이미 좌석이 있으면 그 아래에 놓입니다."
-      submitLabel="좌석 만들기"
-      busy={create.isPending}
-      error={create.error}
-      success={
-        create.data ? `좌석 ${create.data.length}석을 만들었습니다.` : null
-      }
-      compact
-      onSubmit={(form) =>
-        create.mutate(form, { onSuccess: () => form.reset() })
-      }
-    >
-      <TextInput name="section" label="구역" placeholder="A" />
-      <TextInput
-        name="rows"
-        label="열 수"
-        type="number"
-        min={1}
-        defaultValue="5"
-      />
-      <TextInput
-        name="seatsPerRow"
-        label="열당 좌석 수"
-        type="number"
-        min={1}
-        defaultValue="10"
-      />
-      <label className="text-xs font-semibold text-zinc-600">
-        등급
-        <select name="seatType" defaultValue="NORMAL" className={inputClass}>
-          {VENUE_SEAT_TYPES.map((type) => (
-            <option key={type}>{type}</option>
-          ))}
-        </select>
-      </label>
     </CreateForm>
   );
 }

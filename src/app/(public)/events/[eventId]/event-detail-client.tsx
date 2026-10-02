@@ -7,6 +7,7 @@ import type { EventScheduleResponse } from "@/features/events/types";
 import { SeatMap } from "@/features/seats/components/seat-map";
 import { useSeats } from "@/features/seats/queries";
 import { getErrorMessage as toErrorMessage } from "@/shared/api/error-message";
+import { PageContainer } from "@/shared/ui/page-container";
 
 export function EventDetailClient({ eventId }: { eventId: number }) {
   const eventQuery = useEvent(eventId);
@@ -28,7 +29,7 @@ export function EventDetailClient({ eventId }: { eventId: number }) {
   );
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 py-8">
+    <PageContainer as="main" className="py-8">
       <Link href="/events" className="text-sm font-semibold text-indigo-600">
         ← 이벤트 목록
       </Link>
@@ -106,7 +107,7 @@ export function EventDetailClient({ eventId }: { eventId: number }) {
           <SeatMap scheduleId={selectedSchedule.id} seats={seatsQuery.data} />
         )}
       </div>
-    </main>
+    </PageContainer>
   );
 }
 

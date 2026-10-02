@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { isAdminRole } from "@/features/auth/redirect";
 import { useAuthStore } from "@/stores/auth-store";
 
 /**
@@ -17,7 +18,7 @@ export function AdminGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  const isAdmin = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
+  const isAdmin = isAdminRole(user?.role);
 
   useEffect(() => {
     if (status === "anonymous") {

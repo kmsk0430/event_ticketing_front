@@ -28,7 +28,7 @@ export function ReservationSummaryCard({
 
   return (
     <li className="rounded-xl border border-zinc-200 bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold text-zinc-900">
             {reservation.eventTitle ?? `예약 #${reservation.id}`}
@@ -39,12 +39,14 @@ export function ReservationSummaryCard({
           </p>
         </div>
         <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${badge.className}`}
+          className={`w-fit shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${badge.className}`}
         >
           {badge.text}
         </span>
       </div>
 
+      {/* 종료 상태(만료·취소·환불)는 행동이 없으므로 빈 영역을 남기지 않는다. */}
+      {["HOLD", "PAYMENT_PENDING", "RESERVED"].includes(reservation.status) ? (
       <div className="mt-3 flex items-center gap-2">
         {reservation.status === "HOLD" ? (
           <>
@@ -71,6 +73,7 @@ export function ReservationSummaryCard({
           </p>
         ) : null}
       </div>
+      ) : null}
     </li>
   );
 }

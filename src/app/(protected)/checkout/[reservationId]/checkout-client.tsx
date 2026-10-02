@@ -5,10 +5,15 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useReadyTossPayment } from "@/features/payments/queries";
 import type { PaymentReadyResponse } from "@/features/payments/types";
-import { getErrorMessage } from "@/shared/api/error-message";
+import { getErrorMessage, hasErrorCode } from "@/shared/api/error-message";
+import { PageContainer } from "@/shared/ui/page-container";
 
 export function CheckoutClient({ reservationId }: { reservationId: number }) {
   const readyMutation = useReadyTossPayment();
+  const holdExpired = hasErrorCode(
+    readyMutation.error,
+    "RESERVATION_HOLD_EXPIRED",
+  );
   const [readyPayment, setReadyPayment] = useState<PaymentReadyResponse | null>(
     null,
   );
@@ -101,7 +106,8 @@ export function CheckoutClient({ reservationId }: { reservationId: number }) {
   };
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 py-8">
+    <PageContainer as="main" className="py-8">
+      <div className="mx-auto w-full max-w-3xl">
       <Link href="/events" className="text-sm font-semibold text-indigo-600">
         ← 이벤트로 돌아가기
       </Link>
@@ -116,7 +122,11 @@ export function CheckoutClient({ reservationId }: { reservationId: number }) {
         <button
           type="button"
           onClick={readyPaymentRequest}
-          disabled={readyMutation.isPending || !Number.isFinite(reservationId)}
+          disabled={
+            readyMutation.isPending ||
+            holdExpired ||
+            !Number.isFinite(reservationId)
+          }
           className="mt-5 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-zinc-300"
         >
           {readyMutation.isPending ? "준비 중..." : "결제 준비"}
@@ -128,6 +138,14 @@ export function CheckoutClient({ reservationId }: { reservationId: number }) {
               fallback: "결제 준비에 실패했습니다. 잠시 후 다시 시도해 주세요.",
             })}
           />
+        ) : null}
+        {holdExpired ? (
+          <Link
+            href="/events"
+            className="mt-3 inline-block text-sm font-semibold text-indigo-600"
+          >
+            좌석 다시 선택하기
+          </Link>
         ) : null}
       </section>
 
@@ -159,7 +177,8 @@ export function CheckoutClient({ reservationId }: { reservationId: number }) {
           {paymentError ? <ErrorBox message={paymentError} /> : null}
         </section>
       ) : null}
-    </main>
+    </div>
+    </PageContainer>
   );
 }
 

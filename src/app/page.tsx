@@ -1,8 +1,12 @@
 import Link from "next/link";
+import { PageContainer } from "@/shared/ui/page-container";
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-[70vh] w-full max-w-5xl flex-col justify-center px-6 py-20">
+    <PageContainer
+      as="main"
+      className="flex min-h-[70vh] flex-col justify-center py-20"
+    >
       <p className="mb-3 text-sm font-semibold text-indigo-600">Frontend</p>
       <h1 className="text-4xl font-bold tracking-tight text-zinc-900">
         Event Ticketing
@@ -17,6 +21,6 @@ export default function Home() {
       >
         이벤트 보러 가기 →
       </Link>
-    </main>
+    </PageContainer>
   );
 }

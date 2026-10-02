@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { formatPaymentMethodLabel } from "../format";
 import type { PaymentStatus, PaymentSummary } from "../types";
 
@@ -25,10 +26,15 @@ export function PaymentSummaryCard({
   const methodLabel = formatPaymentMethodLabel(payment);
   const showtimePassed = hasShowtimePassed(payment.scheduleStartsAt);
   const refundable = payment.status === "APPROVED" && !showtimePassed;
+  // 환불은 실제 PG 취소까지 이어지는 되돌릴 수 없는 작업이라 버튼 한 번으로 실행하지 않고 확인 단계를 둔다.
+  const [confirmingRefund, setConfirmingRefund] = useState(false);
+  // 환불이 끝나 상태가 바뀌면(APPROVED 아님) 확인 단계는 파생값으로 자연히 사라진다.
+  const showRefundConfirm = refundable && confirmingRefund;
 
   return (
     <li className="rounded-xl border border-zinc-200 bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
+      {/* 넓은 컨테이너에서 카드가 비어 보이지 않도록 좌측 정보·우측 상태/금액 2열로 둔다. 모바일은 1열. */}
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start">
         <div className="min-w-0">
           <p className="truncate text-sm font-bold text-zinc-900">
             {payment.eventTitle ?? payment.orderId}
@@ -37,25 +43,62 @@ export function PaymentSummaryCard({
             {formatDateTime(payment.scheduleStartsAt)}
             {seatLabel ? ` · ${seatLabel}` : ""}
           </p>
-          <p className="mt-1 text-sm font-semibold text-zinc-900">
-            {payment.amount.toLocaleString("ko-KR")}원
-          </p>
           {methodLabel ? (
-            <p className="mt-0.5 text-xs text-zinc-500">{methodLabel}</p>
+            <p className="mt-1 text-xs text-zinc-500">{methodLabel}</p>
           ) : null}
         </div>
-        <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${badge.className}`}
-        >
-          {badge.text}
-        </span>
+        <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${badge.className}`}
+          >
+            {badge.text}
+          </span>
+          <p className="text-sm font-semibold text-zinc-900">
+            {payment.amount.toLocaleString("ko-KR")}원
+          </p>
+        </div>
       </div>
 
-      {refundable ? (
+      {showRefundConfirm ? (
+        <div
+          role="group"
+          aria-label="환불 확인"
+          className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm"
+        >
+          <p className="font-bold text-rose-950">
+            {payment.amount.toLocaleString("ko-KR")}원을 환불할까요?
+          </p>
+          <p className="mt-1 text-rose-800">
+            {seatLabel ? `${seatLabel} 좌석이 취소되고 ` : ""}
+            결제 수단으로 환불됩니다. 환불 후에는 되돌릴 수 없습니다.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmingRefund(false);
+                onRefund(payment.reservationId);
+              }}
+              disabled={isRefunding}
+              className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+            >
+              환불 확정
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmingRefund(false)}
+              disabled={isRefunding}
+              className="rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+            >
+              돌아가기
+            </button>
+          </div>
+        </div>
+      ) : refundable ? (
         <div className="mt-3">
           <button
             type="button"
-            onClick={() => onRefund(payment.reservationId)}
+            onClick={() => setConfirmingRefund(true)}
             disabled={isRefunding}
             className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
           >

@@ -51,3 +51,19 @@ export type AdminSchedule = {
   endsAt: string;
   active: boolean;
 };
+
+// 좌석 목록 원자 생성 본문 항목(POST /admin/venues/{id}/seats/batch)
+export type VenueSeatBatchCreateItem = {
+  section: string;
+  rowName: string;
+  seatNumber: string;
+  x: number;
+  y: number;
+  seatType: VenueSeatType;
+};
+
+// 좌석 목록 원자 수정 본문 항목(PATCH /admin/venues/{id}/seats/batch). active는 false일 때만 비활성화.
+export type VenueSeatBatchUpdateItem = VenueSeatBatchCreateItem & {
+  seatId: number;
+  active: boolean | null;
+};

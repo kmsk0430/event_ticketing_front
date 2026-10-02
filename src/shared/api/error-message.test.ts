@@ -8,6 +8,18 @@ import {
 } from "./error-message";
 
 describe("getErrorMessage", () => {
+  it("프론트에 없는 새 코드도 서버 한글 문구 또는 HTTP 기본 문구로 안내한다", () => {
+    expect(
+      getErrorMessage(new ApiError("새로운 오류 안내입니다.", 409, "NEW_CODE")),
+    ).toBe("새로운 오류 안내입니다.");
+    expect(
+      getErrorMessage(new ApiError("Unknown error", 404, "NEW_CODE")),
+    ).toBe("요청한 정보를 찾을 수 없습니다.");
+    expect(getErrorMessage(new ApiError("Unknown error", 404))).toBe(
+      "요청한 정보를 찾을 수 없습니다.",
+    );
+  });
+
   it("도메인 코드의 한글 서버 메시지는 그대로 보여 준다", () => {
     const error = new ApiError(
       "이미 선점되었거나 예약된 좌석입니다.",

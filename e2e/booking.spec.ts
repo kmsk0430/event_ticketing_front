@@ -62,6 +62,7 @@ test("좌석 선점부터 결제 승인, 예약 확인과 환불까지 이어진
     .first();
   await expect(payment).toContainText("결제 완료");
   await payment.getByRole("button", { name: "환불" }).click();
+  await payment.getByRole("button", { name: "환불 확정" }).click();
   await expect(payment).toContainText("환불됨");
   await page.goto("/me/reservations");
   await expect(

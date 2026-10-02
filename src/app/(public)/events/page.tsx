@@ -4,6 +4,7 @@ import { useState } from "react";
 import { EventCard } from "@/features/events/components/event-card";
 import { useEvents } from "@/features/events/queries";
 import { getErrorMessage } from "@/shared/api/error-message";
+import { PageContainer } from "@/shared/ui/page-container";
 
 const PAGE_SIZE = 8;
 
@@ -25,7 +26,7 @@ export default function EventsPage() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-5 py-8">
+    <PageContainer as="main" className="py-8">
       <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
         이벤트
       </h1>
@@ -84,7 +85,7 @@ export default function EventsPage() {
           </>
         )}
       </div>
-    </main>
+    </PageContainer>
   );
 }
 

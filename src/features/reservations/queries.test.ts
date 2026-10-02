@@ -1,10 +1,16 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  QueryClient,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/shared/api/api-client";
 import { queryKeys } from "@/shared/api/query-keys";
 import {
   RESERVATION_POLL_INTERVAL_MS,
   nextReservationPollInterval,
   useCancelReservation,
+  useHoldReservation,
 } from "./queries";
 import type { ReservationResponse } from "./types";
 
@@ -21,6 +27,65 @@ vi.mock("@tanstack/react-query", async () => {
 });
 
 describe("reservation queries", () => {
+  it("선점 성공 뒤 30초 이내 다시 연 내 예약은 캐시 대신 새 목록을 조회한다", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { staleTime: 30_000, retry: false } },
+    });
+    vi.mocked(useQueryClient).mockReturnValue(client);
+    let serverReservations: { id: number; status: string }[] = [];
+    const queryFn = vi.fn(async () => ({
+      content: [...serverReservations],
+      hasNext: false,
+    }));
+    const options = {
+      queryKey: queryKeys.myReservations(),
+      queryFn,
+      initialPageParam: 0,
+    };
+    try {
+      await client.fetchInfiniteQuery(options);
+      serverReservations = [{ id: 1000, status: "HOLD" }];
+      const mutation = useHoldReservation(10) as unknown as {
+        onSuccess: () => void;
+      };
+      mutation.onSuccess();
+      const result = await client.fetchInfiniteQuery(options);
+      expect(result.pages[0].content).toEqual([{ id: 1000, status: "HOLD" }]);
+      expect(queryFn).toHaveBeenCalledTimes(2);
+    } finally {
+      client.clear();
+    }
+  });
+
+  it.each([
+    [409, "SCHEDULE_SEAT_NOT_AVAILABLE", true],
+    [400, "SCHEDULE_SEAT_NOT_AVAILABLE", true],
+    [409, "RESERVATION_HOLD_EXPIRED", false],
+    [409, "CONFLICT", false],
+    [409, "NEW_UNKNOWN_CODE", false],
+    [404, "SCHEDULE_SEAT_NOT_FOUND", false],
+    [409, undefined, false],
+  ])(
+    "hold error %s/%s refreshes seats only for seat conflicts",
+    (status, code, refresh) => {
+      const invalidateQueries = vi.fn();
+      vi.mocked(useQueryClient).mockReturnValue({
+        invalidateQueries,
+      } as unknown as ReturnType<typeof useQueryClient>);
+      const mutation = useHoldReservation(10) as unknown as {
+        onError: (error: unknown) => void;
+      };
+      mutation.onError(new ApiError("error", status, code));
+      if (refresh) {
+        expect(invalidateQueries).toHaveBeenCalledExactlyOnceWith({
+          queryKey: queryKeys.seats(10),
+        });
+      } else {
+        expect(invalidateQueries).not.toHaveBeenCalled();
+      }
+    },
+  );
+
   it("invalidates my reservations and the canceled schedule seats", () => {
     const invalidateQueries = vi.fn();
     vi.mocked(useQueryClient).mockReturnValue({

@@ -12,6 +12,7 @@ import type {
 } from "@/features/payments/types";
 import { useReservation } from "@/features/reservations/queries";
 import { getErrorMessage } from "@/shared/api/error-message";
+import { PageContainer } from "@/shared/ui/page-container";
 
 export function TossSuccessClient({
   paymentKey,
@@ -32,43 +33,45 @@ export function TossSuccessClient({
   );
 
   return (
-    <main className="mx-auto w-full max-w-xl px-5 py-16">
-      <section className="rounded-xl border border-zinc-200 bg-white p-6">
-        <p className="text-sm font-semibold text-indigo-600">Toss Payments</p>
-        <h1 className="mt-2 text-2xl font-bold text-zinc-900">결제 승인</h1>
+    <PageContainer as="main" className="py-16">
+      <div className="mx-auto w-full max-w-xl">
+        <section className="rounded-xl border border-zinc-200 bg-white p-6">
+          <p className="text-sm font-semibold text-indigo-600">Toss Payments</p>
+          <h1 className="mt-2 text-2xl font-bold text-zinc-900">결제 승인</h1>
 
-        {!validParams ? (
-          <Message tone="error" text="결제 승인에 필요한 값이 부족합니다." />
-        ) : confirmQuery.isPending ? (
-          <Message tone="info" text="결제 승인 결과를 확인하고 있습니다." />
-        ) : confirmQuery.isError ? (
-          <Message
-            tone="error"
-            text={getErrorMessage(confirmQuery.error, {
-              fallback:
-                "결제 승인 결과를 확인하지 못했습니다. 다시 결제하지 말고 내 결제에서 상태를 확인해 주세요.",
-            })}
-          />
-        ) : confirmQuery.data ? (
-          <ConfirmOutcome outcome={confirmQuery.data} />
-        ) : null}
+          {!validParams ? (
+            <Message tone="error" text="결제 승인에 필요한 값이 부족합니다." />
+          ) : confirmQuery.isPending ? (
+            <Message tone="info" text="결제 승인 결과를 확인하고 있습니다." />
+          ) : confirmQuery.isError ? (
+            <Message
+              tone="error"
+              text={getErrorMessage(confirmQuery.error, {
+                fallback:
+                  "결제 승인 결과를 확인하지 못했습니다. 다시 결제하지 말고 내 결제에서 상태를 확인해 주세요.",
+              })}
+            />
+          ) : confirmQuery.data ? (
+            <ConfirmOutcome outcome={confirmQuery.data} />
+          ) : null}
 
-        <div className="mt-5 flex gap-2">
-          <Link
-            href="/me/reservations"
-            className="inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"
-          >
-            내 예약 보기
-          </Link>
-          <Link
-            href="/events"
-            className="inline-flex rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-bold text-zinc-700 hover:bg-zinc-50"
-          >
-            이벤트로 돌아가기
-          </Link>
-        </div>
-      </section>
-    </main>
+          <div className="mt-5 flex gap-2">
+            <Link
+              href="/me/reservations"
+              className="inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"
+            >
+              내 예약 보기
+            </Link>
+            <Link
+              href="/events"
+              className="inline-flex rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-bold text-zinc-700 hover:bg-zinc-50"
+            >
+              이벤트로 돌아가기
+            </Link>
+          </div>
+        </section>
+      </div>
+    </PageContainer>
   );
 }
 
