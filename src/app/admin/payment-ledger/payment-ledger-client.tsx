@@ -59,55 +59,66 @@ export function PaymentLedgerClient() {
         </p>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-          <table className="w-full min-w-[850px] text-left text-sm">
+          {/* 본문 폭(약 776px)에 맞춘 4열. 최소 폭을 두지 않고 식별자·수단·사유를 두 줄 셀로 묶어 가로 스크롤을 없앤다. */}
+          <table className="w-full text-left text-sm">
             <thead className="bg-zinc-50 text-xs text-zinc-500">
               <tr>
-                <th className="px-4 py-3">시각</th>
-                <th className="px-4 py-3">유형</th>
+                <th className="px-4 py-3 whitespace-nowrap">시각</th>
                 <th className="px-4 py-3">금액</th>
-                <th className="px-4 py-3">결제/예약</th>
-                <th className="px-4 py-3">결제 수단</th>
-                <th className="px-4 py-3">취소 사유</th>
-                <th className="px-4 py-3">PG 대사</th>
+                <th className="px-4 py-3">결제 · 예약</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap">
+                  PG 대사
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {result?.content.map((entry) => (
-                <tr key={entry.id}>
-                  <td className="px-4 py-3 text-zinc-600">
+                <tr key={entry.id} className="align-top">
+                  <td
+                    className="px-4 py-3 whitespace-nowrap text-zinc-600"
+                    title={formatDateTime(entry.createdAt)}
+                  >
                     {formatDate(entry.createdAt)}
                   </td>
-                  <td className="px-4 py-3 font-bold">
-                    {entry.entryType === "APPROVAL" ? "승인" : "환불"}
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <span
+                      className={`mr-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        entry.entryType === "APPROVAL"
+                          ? "bg-indigo-50 text-indigo-700"
+                          : "bg-rose-50 text-rose-700"
+                      }`}
+                    >
+                      {entry.entryType === "APPROVAL" ? "승인" : "환불"}
+                    </span>
+                    <span
+                      className={`font-bold tabular-nums ${entry.entryType === "APPROVAL" ? "text-indigo-600" : "text-rose-600"}`}
+                    >
+                      {entry.entryType === "APPROVAL" ? "+" : "−"}
+                      {entry.amount.toLocaleString("ko-KR")}원
+                    </span>
                   </td>
-                  <td
-                    className={`px-4 py-3 font-bold ${entry.entryType === "APPROVAL" ? "text-indigo-600" : "text-rose-600"}`}
-                  >
-                    {entry.entryType === "APPROVAL" ? "+" : "−"}
-                    {entry.amount.toLocaleString("ko-KR")}원
+                  <td className="min-w-0 px-4 py-3">
+                    <p className="font-semibold text-zinc-900">
+                      결제 #{entry.paymentId} · 예약 #{entry.reservationId}
+                    </p>
+                    <p className="mt-0.5 hidden text-xs text-zinc-500 md:block">
+                      {entry.provider} · {entry.method ?? "수단 미확인"}
+                      {entry.cancellationType
+                        ? ` · ${cancellationLabel(entry.cancellationType)}`
+                        : ""}
+                    </p>
                   </td>
-                  <td className="px-4 py-3 text-zinc-600">
-                    결제 #{entry.paymentId}
-                    <br />
-                    예약 #{entry.reservationId}
-                  </td>
-                  <td className="px-4 py-3 text-zinc-600">
-                    {entry.provider} · {entry.method ?? "미확인"}
-                  </td>
-                  <td className="px-4 py-3 text-zinc-600">
-                    {cancellationLabel(entry.cancellationType)}
-                  </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
                     <button
                       type="button"
                       disabled={reconciliation.isPending}
                       onClick={() => reconciliation.mutate(entry.paymentId)}
-                      className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 disabled:opacity-40"
+                      className="rounded-lg border border-indigo-200 px-2.5 py-1 text-xs font-bold text-indigo-700 disabled:opacity-40"
                     >
                       {reconciliation.isPending &&
                       reconciliation.variables === entry.paymentId
                         ? "조회 중…"
-                        : "Toss와 대사"}
+                        : "대사"}
                     </button>
                   </td>
                 </tr>
@@ -252,7 +263,15 @@ function reconciliationLabel(result: PaymentReconciliation) {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("ko-KR", {
-    dateStyle: "short",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+function formatDateTime(value: string) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    dateStyle: "medium",
     timeStyle: "medium",
   }).format(new Date(value));
 }

@@ -73,38 +73,36 @@ export function SalesDashboardClient() {
           </p>
         ) : (
           <div className="mt-3 overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            {/* 최소 폭 없이 본문 폭에 맞춘다. 건수는 구분 열 둘째 줄로 내려 열 수를 줄인다. */}
+            <table className="w-full text-left text-sm">
               <thead className="bg-zinc-50 text-xs text-zinc-500">
                 <tr>
                   <th className="px-4 py-3">구분</th>
-                  <th className="px-4 py-3">승인</th>
-                  <th className="px-4 py-3">환불</th>
-                  <th className="px-4 py-3">순매출</th>
-                  <th className="px-4 py-3">건수</th>
+                  <th className="px-4 py-3 text-right">승인</th>
+                  <th className="px-4 py-3 text-right">환불</th>
+                  <th className="px-4 py-3 text-right">순매출</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
                 {summary?.breakdowns.map((row) => (
-                  <tr key={row.key}>
-                    <td className="px-4 py-3 font-semibold text-zinc-900">
+                  <tr key={row.key} className="align-top">
+                    <td className="min-w-0 px-4 py-3 font-semibold text-zinc-900">
                       {row.label}
-                      {row.startsAt ? (
-                        <span className="mt-1 block text-xs font-normal text-zinc-500">
-                          {formatDate(row.startsAt)} · 회차 #{row.scheduleId}
-                        </span>
-                      ) : null}
+                      <span className="mt-1 block text-xs font-normal text-zinc-500">
+                        {row.startsAt
+                          ? `${formatDate(row.startsAt)} · 회차 #${row.scheduleId} · `
+                          : ""}
+                        승인 {row.approvalCount}건 · 환불 {row.refundCount}건
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-indigo-600">
+                    <td className="px-4 py-3 text-right whitespace-nowrap text-indigo-600 tabular-nums">
                       {money(row.approvalAmount)}
                     </td>
-                    <td className="px-4 py-3 text-rose-600">
+                    <td className="px-4 py-3 text-right whitespace-nowrap text-rose-600 tabular-nums">
                       {money(row.refundAmount)}
                     </td>
-                    <td className="px-4 py-3 font-bold text-emerald-600">
+                    <td className="px-4 py-3 text-right font-bold whitespace-nowrap text-emerald-600 tabular-nums">
                       {money(row.netSales)}
-                    </td>
-                    <td className="px-4 py-3 text-zinc-500">
-                      승인 {row.approvalCount} · 환불 {row.refundCount}
                     </td>
                   </tr>
                 ))}
