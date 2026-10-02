@@ -369,8 +369,19 @@ export const handlers = [
     if (ids.length < 1 || ids.length > 10 || new Set(ids).size !== ids.length) {
       return fail(400, "INVALID_SEAT_SELECTION", "좌석은 1석 이상 10석까지 중복 없이 선택해 주세요.");
     }
-    const seats = ids.map((id) => buildSeats(body.scheduleId).find((item) => item.id === id));
-    if (seats.some((seat) => !seat)) return fail(400, "SCHEDULE_SEAT_NOT_FOUND", "좌석 정보를 찾을 수 없습니다.");
+    if (!SAMPLE_SCHEDULES.some((schedule) => schedule.id === body.scheduleId)) {
+      return fail(404, "EVENT_SCHEDULE_NOT_FOUND", "예매할 수 없는 회차입니다.");
+    }
+    const seats = ids.map((id) => {
+      const scheduleId = Math.floor(id / 1000);
+      return SAMPLE_SCHEDULES.some((schedule) => schedule.id === scheduleId)
+        ? buildSeats(scheduleId).find((item) => item.id === id)
+        : undefined;
+    });
+    if (seats.some((seat) => !seat)) return fail(404, "SCHEDULE_SEAT_NOT_FOUND", "좌석 정보를 찾을 수 없습니다.");
+    if (seats.some((seat) => seat?.scheduleId !== body.scheduleId)) {
+      return fail(400, "SCHEDULE_SEAT_MISMATCH", "선택한 회차의 좌석이 아닙니다. 좌석을 다시 선택해 주세요.");
+    }
     if (seats.some((seat) => seat?.status !== "AVAILABLE")) {
       return fail(409, "SCHEDULE_SEAT_NOT_AVAILABLE", "이미 선점되었거나 예약된 좌석입니다. 좌석 상태를 다시 확인해 주세요.");
     }
@@ -405,8 +416,11 @@ export const handlers = [
     const existing = readyPayments.get(body.reservationId);
     if (existing) return ok(existing);
     const reservation = reservations.get(body.reservationId);
-    if (!reservation) return fail(400, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
-    if (reservation.status !== "HOLD" || new Date(reservation.holdExpiredAt).getTime() <= Date.now()) {
+    if (!reservation) return fail(404, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
+    if (reservation.status === "EXPIRED" || (reservation.status === "HOLD" && new Date(reservation.holdExpiredAt).getTime() <= Date.now())) {
+      return fail(409, "RESERVATION_HOLD_EXPIRED", "좌석 선점 시간이 지났습니다. 좌석을 다시 선택해 주세요.");
+    }
+    if (reservation.status !== "HOLD") {
       return fail(409, "RESERVATION_NOT_PAYABLE", "결제할 수 없는 예약 상태입니다. 내 예약에서 상태를 확인해 주세요.");
     }
     const ids = reservation.scheduleSeatIds ?? [reservation.scheduleSeatId];
@@ -451,7 +465,7 @@ export const handlers = [
     );
 
     if (!payment) {
-      return fail(400, "PAYMENT_NOT_FOUND", "결제 정보를 찾을 수 없습니다.");
+      return fail(404, "PAYMENT_NOT_FOUND", "결제 정보를 찾을 수 없습니다.");
     }
 
     if (payment.amount !== body.amount) {
@@ -514,7 +528,7 @@ export const handlers = [
     deleteExpiredHolds();
     const reservation = reservations.get(Number(params.id));
     if (!reservation) {
-      return fail(400, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
+      return fail(404, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
     }
 
     const response: ReservationResponse = { ...reservation };
@@ -531,7 +545,7 @@ export const handlers = [
 
       const reservation = reservations.get(Number(params.id));
       if (!reservation) {
-        return fail(400, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
+        return fail(404, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
       }
       if (reservation.status !== "HOLD") {
         return fail(409, "RESERVATION_NOT_CANCELABLE", "이미 만료되었거나 취소할 수 없는 예약입니다.");
@@ -568,7 +582,7 @@ export const handlers = [
     const body = (await request.json()) as { reservationId: number };
     const reservation = reservations.get(body.reservationId);
     if (!reservation) {
-      return fail(400, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
+      return fail(404, "RESERVATION_NOT_FOUND", "예약을 찾을 수 없습니다.");
     }
     if (reservation.status !== "RESERVED") {
       return fail(409, "RESERVATION_NOT_REFUNDABLE", "환불할 수 없는 예약 상태입니다.");
@@ -633,11 +647,11 @@ export const handlers = [
       return HttpResponse.json(
         {
           code: "EVENT_NOT_FOUND",
-          status: "BAD_REQUEST",
+          status: "NOT_FOUND",
           message: "이벤트를 찾을 수 없습니다.",
           data: null,
         },
-        { status: 400 },
+        { status: 404 },
       );
     }
     return ok(found);
@@ -658,19 +672,23 @@ export const handlers = [
       return HttpResponse.json(
         {
           code: "EVENT_SCHEDULE_NOT_FOUND",
-          status: "BAD_REQUEST",
+          status: "NOT_FOUND",
           message: "예매할 수 없는 회차입니다.",
           data: null,
         },
-        { status: 400 },
+        { status: 404 },
       );
     }
     return ok(found);
   }),
 
-  http.get(`${API_BASE_URL}/event-schedules/:id/seats`, ({ params }) =>
-    ok(buildSeats(Number(params.id))),
-  ),
+  http.get(`${API_BASE_URL}/event-schedules/:id/seats`, ({ params }) => {
+    const scheduleId = Number(params.id);
+    if (!SAMPLE_SCHEDULES.some((schedule) => schedule.id === scheduleId)) {
+      return fail(404, "EVENT_SCHEDULE_NOT_FOUND", "예매할 수 없는 회차입니다.");
+    }
+    return ok(buildSeats(scheduleId));
+  }),
 
   http.patch(
     `${API_BASE_URL}/admin/event-schedules/:id/sections/:section/price`,
@@ -690,7 +708,7 @@ export const handlers = [
         (seat) => seat.section === section,
       );
       if (sectionSeats.length === 0) {
-        return fail(400, "INVALID_REQUEST", "요청 값이 올바르지 않습니다.", "Section not found.");
+        return fail(404, "SCHEDULE_SEAT_SECTION_NOT_FOUND", "좌석 구역을 찾을 수 없습니다.", "Section not found.");
       }
       const availableSeats = sectionSeats.filter(
         (seat) => seat.status === "AVAILABLE",
@@ -724,7 +742,7 @@ export const handlers = [
       const seat = buildSeats(scheduleId).find(
         (item) => item.id === scheduleSeatId,
       );
-      if (!seat) return fail(400, "SCHEDULE_SEAT_NOT_FOUND", "좌석 정보를 찾을 수 없습니다.");
+      if (!seat) return fail(404, "SCHEDULE_SEAT_NOT_FOUND", "좌석 정보를 찾을 수 없습니다.");
       if (seat.status !== "AVAILABLE") {
         return fail(
           409,
@@ -738,4 +756,12 @@ export const handlers = [
       return ok({ ...seat, price });
     },
   ),
+  // 관리자 대시보드: 결제 복구 조회. 목 환경에는 복구 대상이 없다.
+  http.get(`${API_BASE_URL}/admin/payments/recovery/manual-reviews`, () =>
+    HttpResponse.json({ code: "200", status: "OK", message: "OK", data: { content: [], page: 0, size: 5, totalElements: 0, totalPages: 0, hasNext: false } }),
+  ),
+  http.get(`${API_BASE_URL}/admin/payments/recovery/failures`, () =>
+    HttpResponse.json({ code: "200", status: "OK", message: "OK", data: { content: [], page: 0, size: 5, totalElements: 0, totalPages: 0, hasNext: false } }),
+  ),
 ];
+

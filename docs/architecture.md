@@ -259,7 +259,7 @@ CANCELED / REFUNDED      → 중단, 보상 취소 안내 (영구 오류로 결�
 
 - `ApiError`를 단일 타입으로 surface. TanStack Query `QueryCache`/`MutationCache`의 `onError`에서:
   - 401(재발급까지 실패) → 로그인 이동(위 래퍼가 1차 처리)
-  - 409 → 토스트 + 관련 쿼리 invalidate(최신화)
+  - `SCHEDULE_SEAT_NOT_AVAILABLE` → 안내 + 좌석 쿼리 invalidate(최신화)
   - 그 외 → `message` 토스트
 - 화면 표시는 `ui-design.md` 7장(상태별 처리)과 일치.
 
@@ -297,10 +297,14 @@ CANCELED / REFUNDED      → 중단, 보상 취소 안내 (영구 오류로 결�
 
 ### 오류 메시지
 
-백엔드 오류 응답은 `{ code, status, message }`이고 `code`는 백엔드 `ErrorCode` 이름이다(`event_ticketing/docs/error-codes.md`). 도메인 코드의 `message`는 서버가 내려주는 사용자용 한글 문구라 그대로 보여 준다. 폴백 코드(`CONFLICT`, `INVALID_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `INTERNAL_ERROR`)의 `message`는 영어 진단 문장이므로 노출하지 않고 HTTP 상태별 기본 문구로 대체한다.
+백엔드 오류 응답은 `{ code, status, message }`이고 `code`는 백엔드 `ErrorCode` 이름이다(`event_ticketing/docs/error-codes.md`). 도메인 코드의 `message`는 서버가 내려주는 사용자용 한글 문구라 그대로 보여 준다. 폴백 코드(`CONFLICT`, `INVALID_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `INTERNAL_ERROR`)는 HTTP 상태별 기본 문구로 안내한다. 영어 진단 문장은 `detail`에 있으며 사용자 화면에는 노출하지 않는다.
 
 사용자 화면은 `getErrorMessage(error, { byCode, byStatus, fallback })`(`src/shared/api/error-message.ts`) 하나로 문구를 정한다. 우선순위는 byCode → byStatus → 서버 한글 message → 상태 기본 문구 → fallback이다. 화면 맥락에 맞게 바꿀 코드만 `byCode`로 덮어쓴다(좌석맵의 `SCHEDULE_SEAT_NOT_AVAILABLE`, 로그인 폼의 401). 네트워크 오류 같은 비 `ApiError`는 원문을 노출하지 않고 fallback을 쓴다. 이전처럼 `error.message` 문자열을 매칭해 분기하지 않는다. 
 
 오류 응답에는 `detail`(영어 진단 문장)이 함께 온다. 관리자 화면은 `getAdminErrorMessage`로 "한글 문구 (영어 진단)" 형태를 보여 주어 운영자가 원인을 바로 볼 수 있게 하고, 사용자 화면은 `detail`을 쓰지 않는다. 로그인 실패는 서버가 `LOGIN_FAILED`와 한글 문구를 내려준다.
 
 MSW 목은 실제 백엔드와 같은 코드 이름·한글 문구·`detail`을 내려준다.
+
+HTTP 오류 기준은 입력 오류 400·대상 없음 404·상태 충돌 409다. 구체적인 화면 행동은 `code`로 판단한다. 좌석 최신화는 `SCHEDULE_SEAT_NOT_AVAILABLE`에만 적용하고, checkout의 `RESERVATION_HOLD_EXPIRED`(스케줄러 전후 HOLD 시각 만료·EXPIRED 모두)는 결제 준비 재시도를 막고 이벤트 목록으로 가는 재선택 링크를 제공한다. 401 토큰 재발급과 알 수 없는 오류의 기본 안내는 HTTP 상태를 사용한다.
+
+좌석 선점 성공 시 좌석 목록뿐 아니라 `queryKeys.myReservations()`도 무효화한다. 내 예약을 먼저 조회한 뒤 30초 기본 staleTime 안에 재진입해도 새 선점 내역을 서버에서 다시 조회한다.

@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ApiError } from "@/shared/api/api-client";
+import { hasErrorCode } from "@/shared/api/error-message";
 import { queryKeys } from "@/shared/api/query-keys";
 import {
   cancelReservation,
@@ -24,9 +24,13 @@ export function useHoldReservation(scheduleId: number) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.seats(scheduleId),
       });
+      // 선점으로 새 예약이 생겼으므로 목록 캐시도 오래된 것으로 표시한다.
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.myReservations(),
+      });
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.status === 409) {
+      if (hasErrorCode(error, "SCHEDULE_SEAT_NOT_AVAILABLE")) {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.seats(scheduleId),
         });
