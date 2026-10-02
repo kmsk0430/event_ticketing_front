@@ -136,6 +136,7 @@ test("좌석 두 개를 한 예약으로 선점하고 합계 금액으로 결제
   await expect(payment).toContainText(`${total.toLocaleString("ko-KR")}원`);
   for (const label of labels) await expect(payment).toContainText(label);
   await payment.getByRole("button", { name: "환불" }).click();
+  await payment.getByRole("button", { name: "환불 확정" }).click();
   await expect(payment).toContainText("환불됨");
 
   await page.goto("/me/reservations");
