@@ -7,6 +7,7 @@ import {
 } from "@/features/reservations/queries";
 import { useInfiniteScroll } from "@/shared/hooks/use-infinite-scroll";
 import { getErrorMessage } from "@/shared/api/error-message";
+import { PageContainer } from "@/shared/ui/page-container";
 
 export default function MyReservationsPage() {
   const {
@@ -29,7 +30,7 @@ export default function MyReservationsPage() {
   const reservations = data?.pages.flatMap((page) => page.content) ?? [];
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-5 py-8">
+    <PageContainer as="main" className="py-8">
       <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
         내 예약
       </h1>
@@ -82,7 +83,7 @@ export default function MyReservationsPage() {
           </>
         )}
       </div>
-    </main>
+    </PageContainer>
   );
 }
 
