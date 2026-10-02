@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useAuth } from "@/features/auth/use-auth";
-import { safeAuthRedirect, withNext } from "@/features/auth/redirect";
+import { resolveAuthRedirect, withNext } from "@/features/auth/redirect";
 import { getErrorMessage } from "@/shared/api/error-message";
 
 const loginSchema = z.object({
@@ -20,7 +20,7 @@ type LoginFormValues = z.infer<typeof loginSchema>;
 
 export function LoginForm({ next }: { next: string }) {
   const router = useRouter();
-  const { login, loginError, isLoggingIn, isAuthenticated } = useAuth();
+  const { login, loginError, isLoggingIn, isAuthenticated, user } = useAuth();
   const {
     register,
     handleSubmit,
@@ -31,13 +31,13 @@ export function LoginForm({ next }: { next: string }) {
   });
 
   useEffect(() => {
-    if (isAuthenticated) router.replace(safeAuthRedirect(next));
-  }, [isAuthenticated, next, router]);
+    if (isAuthenticated) router.replace(resolveAuthRedirect(next, user?.role));
+  }, [isAuthenticated, next, router, user?.role]);
 
   const submit = handleSubmit(async (values) => {
     try {
-      await login(values);
-      router.replace(safeAuthRedirect(next));
+      const signedIn = await login(values);
+      router.replace(resolveAuthRedirect(next, signedIn?.role));
     } catch {
       // useMutation의 loginError를 폼 안에 표시한다.
     }

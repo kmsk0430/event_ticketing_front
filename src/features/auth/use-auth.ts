@@ -12,11 +12,14 @@ export function useAuth() {
   const user = useAuthStore((state) => state.user);
   const clear = useAuthStore((state) => state.clear);
 
+  // 로그인 직후 이동 경로가 역할(관리자 여부)에 따라 달라지므로 내 정보 조회까지 기다린 뒤 사용자 정보를 돌려준다.
+  // loadMyInfo는 실패해도 던지지 않아 역할을 모르면 null이 되고, 그때는 일반 사용자 경로로 간다.
   const loginMutation = useMutation({
-    mutationFn: (request: LoginRequest) => login(request),
-    onSuccess: ({ accessToken }) => {
+    mutationFn: async (request: LoginRequest) => {
+      const { accessToken } = await login(request);
       useAuthStore.getState().setAuth(accessToken);
-      void loadMyInfo();
+      await loadMyInfo();
+      return useAuthStore.getState().user;
     },
   });
 
