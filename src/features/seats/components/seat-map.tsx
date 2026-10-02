@@ -2,24 +2,17 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useHoldReservation } from "@/features/reservations/queries";
 import type { HoldReservationResponse } from "@/features/reservations/types";
 import { useSeatSelectionStore } from "@/providers/seat-selection-provider";
 import { queryKeys } from "@/shared/api/query-keys";
 import { useAuthStore } from "@/stores/auth-store";
+import { SEAT_HEIGHT, SEAT_WIDTH, getViewBox } from "../seat-map-geometry";
 import type { SeatResponse, SeatStatus, SeatType } from "../types";
 import { getErrorMessage } from "@/shared/api/error-message";
 
-const SEAT_WIDTH = 28;
-const SEAT_HEIGHT = 24;
-const MAP_PADDING = 36;
 const EMPTY_SELECTION: number[] = [];
-
-type ViewBox = {
-  width: number;
-  height: number;
-};
 
 type HeldReservationState = {
   scheduleId: number;
@@ -49,6 +42,12 @@ export function SeatMap({
   } | null>(null);
   const [heldReservation, setHeldReservation] =
     useState<HeldReservationState | null>(null);
+  // 좌석맵을 컨테이너 안에 통째로 맞춘다. 좌석이 많아 viewBox가 세로로 길어도 처음에는 전체가 보여야 한다.
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const [containerSize, setContainerSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const [holdError, setHoldError] = useState<HoldErrorState | null>(null);
 
   const router = useRouter();
@@ -64,6 +63,29 @@ export function SeatMap({
   const clearSelection = useSeatSelectionStore((state) => state.clearSelection);
 
   const viewBox = useMemo(() => getViewBox(seats), [seats]);
+  const fittedSize = useMemo(() => {
+    if (!containerSize) return null;
+    const padding = 16;
+    const scale = Math.min(
+      (containerSize.width - padding * 2) / viewBox.width,
+      (containerSize.height - padding * 2) / viewBox.height,
+    );
+    return {
+      width: Math.max(1, Math.floor(viewBox.width * scale)),
+      height: Math.max(1, Math.floor(viewBox.height * scale)),
+    };
+  }, [containerSize, viewBox]);
+
+  useEffect(() => {
+    const element = mapContainerRef.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (rect) setContainerSize({ width: rect.width, height: rect.height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const selectedSeats = seats.filter((seat) =>
     selectedSeatIds.includes(seat.id),
   );
@@ -173,6 +195,7 @@ export function SeatMap({
         </div>
 
         <div
+          ref={mapContainerRef}
           className="h-[520px] touch-none overflow-hidden bg-zinc-50"
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -205,7 +228,9 @@ export function SeatMap({
               role="img"
               aria-label="좌석 배치도"
               viewBox={`0 0 ${viewBox.width} ${viewBox.height}`}
-              className="h-auto w-full max-w-[760px]"
+              width={fittedSize?.width}
+              height={fittedSize?.height}
+              className={fittedSize ? "block" : "h-auto w-full max-w-[760px]"}
             >
               <rect
                 x={viewBox.width * 0.22}
@@ -410,18 +435,6 @@ function LegendItem({ color, label }: { color: string; label: string }) {
       <span className="text-zinc-600">{label}</span>
     </div>
   );
-}
-
-function getViewBox(seats: SeatResponse[]): ViewBox {
-  if (seats.length === 0) return { width: 720, height: 420 };
-
-  const maxX = Math.max(...seats.map((seat) => seat.x));
-  const maxY = Math.max(...seats.map((seat) => seat.y));
-
-  return {
-    width: maxX + SEAT_WIDTH + MAP_PADDING,
-    height: maxY + SEAT_HEIGHT + MAP_PADDING,
-  };
 }
 
 function getSeatFill(

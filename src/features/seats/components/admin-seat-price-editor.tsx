@@ -2,12 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useUpdateSeatPrice, useUpdateSectionPrice } from "../queries";
+import { SEAT_HEIGHT, SEAT_WIDTH, getViewBox } from "../seat-map-geometry";
 import type { SeatResponse, SeatStatus, SeatType } from "../types";
 import { getAdminErrorMessage } from "@/shared/api/error-message";
-
-const SEAT_WIDTH = 28;
-const SEAT_HEIGHT = 24;
-const MAP_PADDING = 36;
 
 type Notice = { tone: "success" | "error"; message: string } | null;
 
@@ -309,14 +306,6 @@ function getMutationError(error: unknown) {
     },
     fallback: "가격 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.",
   });
-}
-function getViewBox(seats: SeatResponse[]) {
-  if (seats.length === 0) return { width: 720, height: 420 };
-  return {
-    width: Math.max(...seats.map((seat) => seat.x)) + SEAT_WIDTH + MAP_PADDING,
-    height:
-      Math.max(...seats.map((seat) => seat.y)) + SEAT_HEIGHT + MAP_PADDING,
-  };
 }
 function getSeatFill(status: SeatStatus, type: SeatType, selected: boolean) {
   if (selected) return "#c7d2fe";

@@ -4,6 +4,8 @@ import type {
   AdminSchedule,
   AdminVenue,
   AdminVenueSeat,
+  VenueSeatBatchCreateItem,
+  VenueSeatBatchUpdateItem,
   VenueSeatRowRequest,
   VenueSeatType,
 } from "./types";
@@ -72,6 +74,23 @@ export async function createSeatGrid(
   }
   return created;
 }
+// 배치 편집기 저장 경로. 한 트랜잭션으로 전부 저장되거나 전부 실패한다(백엔드 docs/admin-seat-layout-design.md 결정 2).
+export const createVenueSeatsBatch = (
+  venueId: number,
+  seats: VenueSeatBatchCreateItem[],
+) =>
+  authedClient<AdminVenueSeat[]>(`/admin/venues/${venueId}/seats/batch`, {
+    method: "POST",
+    body: JSON.stringify({ seats }),
+  });
+export const updateVenueSeatsBatch = (
+  venueId: number,
+  seats: VenueSeatBatchUpdateItem[],
+) =>
+  authedClient<AdminVenueSeat[]>(`/admin/venues/${venueId}/seats/batch`, {
+    method: "PATCH",
+    body: JSON.stringify({ seats }),
+  });
 export const deactivateVenueSeat = (venueId: number, seatId: number) =>
   authedClient<AdminVenueSeat>(
     `/admin/venues/${venueId}/seats/${seatId}/deactivate`,
