@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { Fragment, useId, useState, type FormEvent } from "react";
 import * as api from "@/features/admin-catalog/api";
 import { getAdminErrorMessage } from "@/shared/api/error-message";
 import {
@@ -23,103 +23,529 @@ export function AdminCatalogClient() {
   const eventsQuery = useAdminEvents();
   const venues = venuesQuery.data ?? [];
   const events = eventsQuery.data ?? [];
+  const [venueSearch, setVenueSearch] = useState("");
+  const [eventSearch, setEventSearch] = useState("");
+  const [activeVenuesOnly, setActiveVenuesOnly] = useState(true);
+  const [activeEventsOnly, setActiveEventsOnly] = useState(true);
   const [venueId, setVenueId] = useState<number | null>(null);
   const [eventId, setEventId] = useState<number | null>(null);
-  const activeVenueId = venues.some((venue) => venue.id === venueId)
+  const [editing, setEditing] = useState<{
+    kind: "venue" | "event" | "schedule";
+    id: number;
+  } | null>(null);
+  const visibleVenues = venues
+    .filter(
+      (venue) =>
+        (!activeVenuesOnly || venue.active) && matches(venue.name, venueSearch),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name, "ko") || a.id - b.id);
+  const visibleEvents = events
+    .filter(
+      (event) =>
+        (!activeEventsOnly || event.active) &&
+        matches(event.title, eventSearch),
+    )
+    .sort((a, b) => a.title.localeCompare(b.title, "ko") || a.id - b.id);
+  const selectedVenueId = visibleVenues.some((venue) => venue.id === venueId)
     ? venueId
-    : (venues[0]?.id ?? null);
-  const activeEventId = events.some((event) => event.id === eventId)
-    ? eventId
-    : (events[0]?.id ?? null);
-  const seatsQuery = useAdminVenueSeats(activeVenueId);
-  const schedulesQuery = useAdminSchedules(activeEventId);
-  const activeEvent = events.find((event) => event.id === activeEventId);
-  // 회차 생성 안내용. 현재 보고 있는 공연장의 좌석만 알고 있으므로 다른 공연장은 안내를 생략한다.
-  const seatsByVenue: Record<number, number> =
-    activeVenueId != null && seatsQuery.data
-      ? {
-          [activeVenueId]: seatsQuery.data.filter((seat) => seat.active).length,
-        }
-      : {};
+    : null;
+  const selectedEvent = visibleEvents.find((event) => event.id === eventId);
+  const seatsQuery = useAdminVenueSeats(selectedVenueId);
+  // 회차 생성 안내는 선택한 이벤트의 공연장을 조회한다. 공연장 목록의 선택과 무관하다.
+  const eventSeatsQuery = useAdminVenueSeats(selectedEvent?.venueId ?? null);
+  const schedulesQuery = useAdminSchedules(selectedEvent?.id ?? null);
+  const toggleEdit = (kind: "venue" | "event" | "schedule", id: number) =>
+    setEditing((current) =>
+      current?.kind === kind && current.id === id ? null : { kind, id },
+    );
 
   return (
-    <main className="space-y-10">
+    <main className="space-y-8">
       <header>
         <h1 className="text-xl font-semibold text-zinc-950">상품 관리</h1>
         <p className="mt-2 text-sm text-zinc-500">
-          공연장과 좌석, 이벤트와 회차를 만들고 수정하거나 비활성화합니다.
-          비활성 데이터는 기록 보존을 위해 삭제되지 않습니다.
+          공연장과 이벤트를 찾고, 필요한 항목만 펼쳐 수정하세요. 비활성 항목은
+          기록으로 보존됩니다.
         </p>
       </header>
-
       <CatalogSection
         title="공연장"
         loading={venuesQuery.isPending}
         error={venuesQuery.error}
       >
-        <VenueCreateForm />
-        <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          {venues.map((venue) => (
-            <VenueEditor key={venue.id} venue={venue} />
-          ))}
-        </div>
-        <Selector
-          label="좌석을 볼 공연장"
-          value={activeVenueId}
-          items={venues}
-          onChange={setVenueId}
+        <Registration label="공연장 등록">
+          <VenueCreateForm />
+        </Registration>
+        <CatalogFilters
+          label="공연장"
+          search={venueSearch}
+          onSearch={setVenueSearch}
+          activeOnly={activeVenuesOnly}
+          onActiveOnly={setActiveVenuesOnly}
+          inactiveCount={venues.filter((venue) => !venue.active).length}
         />
-        {activeVenueId != null ? (
-          <VenueSeatSummary
-            venueId={activeVenueId}
-            seats={seatsQuery.data ?? []}
-            loading={seatsQuery.isPending}
+        {visibleVenues.length === 0 ? (
+          <Empty
+            text={
+              venues.length === 0
+                ? "등록된 공연장이 없습니다. 공연장을 등록해 주세요."
+                : "조건에 맞는 공연장이 없습니다. 검색어나 활성 필터를 바꿔 주세요."
+            }
           />
-        ) : null}
+        ) : (
+          <CatalogTable
+            label="공연장 목록"
+            columns={["공연장", "상태", "관리"]}
+          >
+            {visibleVenues.map((venue) => {
+              const isEditing =
+                editing?.kind === "venue" && editing.id === venue.id;
+              const expanded = selectedVenueId === venue.id;
+              return (
+                <Fragment key={venue.id}>
+                  <tr className="border-t border-zinc-100">
+                    <td className="px-3 py-3">
+                      <p className="font-semibold text-zinc-900">
+                        {venue.name}
+                      </p>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {venue.address || "주소 미등록"}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3">
+                      <StatusBadge active={venue.active} />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className={actionClass}
+                          aria-expanded={isEditing}
+                          onClick={() => toggleEdit("venue", venue.id)}
+                        >
+                          수정
+                        </button>
+                        <button
+                          type="button"
+                          className={actionClass}
+                          aria-expanded={expanded}
+                          onClick={() => setVenueId(expanded ? null : venue.id)}
+                        >
+                          좌석 보기
+                        </button>
+                        <Link
+                          href={`/admin/venues/${venue.id}/layout`}
+                          className={actionClass}
+                        >
+                          좌석 배치 →
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                  {(isEditing || expanded) && (
+                    <tr>
+                      <td colSpan={3} className="bg-zinc-50 px-3 pb-3">
+                        {isEditing && (
+                          <Dismissible
+                            label="공연장 수정 닫기"
+                            onClose={() => setEditing(null)}
+                          >
+                            <VenueEditor key={venue.id} venue={venue} />
+                          </Dismissible>
+                        )}
+                        {expanded && (
+                          <Dismissible
+                            label="좌석 요약 닫기"
+                            onClose={() => setVenueId(null)}
+                          >
+                            {seatsQuery.error ? (
+                              <ErrorNotice error={seatsQuery.error} />
+                            ) : (
+                              <VenueSeatSummary
+                                venueId={venue.id}
+                                seats={seatsQuery.data ?? []}
+                                loading={seatsQuery.isPending}
+                              />
+                            )}
+                          </Dismissible>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </CatalogTable>
+        )}
       </CatalogSection>
-
       <CatalogSection
         title="이벤트와 회차"
         loading={eventsQuery.isPending}
         error={eventsQuery.error}
       >
-        <EventCreateForm venues={venues} />
-        <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          {events.map((event) => (
-            <EventEditor key={event.id} event={event} venues={venues} />
-          ))}
-        </div>
-        <Selector
-          label="회차를 볼 이벤트"
-          value={activeEventId}
-          items={events.map(({ id, title, active }) => ({
-            id,
-            name: title,
-            active,
-          }))}
-          onChange={setEventId}
+        <Registration label="이벤트 등록">
+          <EventCreateForm venues={venues} />
+        </Registration>
+        <CatalogFilters
+          label="이벤트"
+          search={eventSearch}
+          onSearch={setEventSearch}
+          activeOnly={activeEventsOnly}
+          onActiveOnly={setActiveEventsOnly}
+          inactiveCount={events.filter((event) => !event.active).length}
         />
-        {activeEventId != null ? (
-          <ScheduleCreateForm
-            eventId={activeEventId}
-            activeSeatCount={
-              activeEvent ? (seatsByVenue[activeEvent.venueId] ?? null) : null
+        {visibleEvents.length === 0 ? (
+          <Empty
+            text={
+              events.length === 0
+                ? "등록된 이벤트가 없습니다. 이벤트를 등록해 주세요."
+                : "조건에 맞는 이벤트가 없습니다. 검색어나 활성 필터를 바꿔 주세요."
             }
           />
-        ) : null}
-        <div className="mt-3 space-y-2">
-          {(schedulesQuery.data ?? []).map((schedule) => (
-            <ScheduleEditor key={schedule.id} schedule={schedule} />
-          ))}
-          {!schedulesQuery.isPending &&
-            (schedulesQuery.data ?? []).length === 0 && (
-              <Empty text="등록된 회차가 없습니다." />
-            )}
-        </div>
+        ) : (
+          <CatalogTable
+            label="이벤트 목록"
+            columns={["이벤트", "공연장", "상태", "관리"]}
+          >
+            {visibleEvents.map((event) => {
+              const isEditing =
+                editing?.kind === "event" && editing.id === event.id;
+              const expanded = selectedEvent?.id === event.id;
+              return (
+                <Fragment key={event.id}>
+                  <tr className="border-t border-zinc-100">
+                    <td className="px-3 py-3 font-semibold text-zinc-900">
+                      {event.title}
+                    </td>
+                    <td className="px-3 py-3 text-zinc-600">
+                      {venues.find((venue) => venue.id === event.venueId)
+                        ?.name ??
+                        (venuesQuery.isPending
+                          ? "불러오는 중…"
+                          : "공연장 정보 없음")}
+                    </td>
+                    <td className="px-3 py-3">
+                      <StatusBadge active={event.active} />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className={actionClass}
+                          aria-expanded={isEditing}
+                          onClick={() => toggleEdit("event", event.id)}
+                        >
+                          수정
+                        </button>
+                        <button
+                          type="button"
+                          className={actionClass}
+                          aria-expanded={expanded}
+                          onClick={() => {
+                            setEventId(expanded ? null : event.id);
+                            setEditing(null);
+                          }}
+                        >
+                          회차 관리
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  {(isEditing || expanded) && (
+                    <tr>
+                      <td colSpan={4} className="bg-zinc-50 px-3 pb-3">
+                        {isEditing && (
+                          <Dismissible
+                            label="이벤트 수정 닫기"
+                            onClose={() => setEditing(null)}
+                          >
+                            <EventEditor
+                              key={event.id}
+                              event={event}
+                              venues={venues}
+                            />
+                          </Dismissible>
+                        )}
+                        {expanded && (
+                          <div
+                            className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4"
+                            aria-label={`${event.title} 회차 관리`}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <h3 className="font-semibold text-zinc-900">
+                                {event.title} · 회차
+                              </h3>
+                              <CloseButton
+                                label="회차 관리 닫기"
+                                onClose={() => {
+                                  setEventId(null);
+                                  if (editing?.kind === "schedule")
+                                    setEditing(null);
+                                }}
+                              />
+                            </div>
+                            {event.active && (
+                              <Registration key={event.id} label="회차 등록">
+                                <ScheduleCreateForm
+                                  eventId={event.id}
+                                  activeSeatCount={
+                                    eventSeatsQuery.data
+                                      ? eventSeatsQuery.data.filter(
+                                          (seat) => seat.active,
+                                        ).length
+                                      : null
+                                  }
+                                />
+                              </Registration>
+                            )}
+                            {schedulesQuery.isPending ? (
+                              <p className="text-sm text-zinc-500">
+                                회차를 불러오는 중…
+                              </p>
+                            ) : schedulesQuery.error ? (
+                              <ErrorNotice error={schedulesQuery.error} />
+                            ) : (schedulesQuery.data ?? []).length === 0 ? (
+                              <Empty text="등록된 회차가 없습니다." />
+                            ) : (
+                              <ul className="divide-y divide-zinc-100">
+                                {(schedulesQuery.data ?? []).map((schedule) => {
+                                  const editSchedule =
+                                    editing?.kind === "schedule" &&
+                                    editing.id === schedule.id;
+                                  return (
+                                    <li key={schedule.id} className="py-3">
+                                      <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div>
+                                          <p className="text-sm font-semibold text-zinc-900">
+                                            {formatScheduleDate(
+                                              schedule.startsAt,
+                                            )}{" "}
+                                            ~{" "}
+                                            {formatScheduleDate(
+                                              schedule.endsAt,
+                                            )}
+                                          </p>
+                                          <div className="mt-1">
+                                            <StatusBadge
+                                              active={schedule.active}
+                                            />
+                                          </div>
+                                        </div>
+                                        <div className="flex flex-wrap gap-2">
+                                          <button
+                                            type="button"
+                                            className={actionClass}
+                                            aria-expanded={editSchedule}
+                                            onClick={() =>
+                                              toggleEdit(
+                                                "schedule",
+                                                schedule.id,
+                                              )
+                                            }
+                                          >
+                                            수정
+                                          </button>
+                                          <Link
+                                            className={actionClass}
+                                            href={`/admin/schedules/${schedule.id}/seats`}
+                                          >
+                                            가격 관리 →
+                                          </Link>
+                                        </div>
+                                      </div>
+                                      {editSchedule && (
+                                        <div className="mt-3">
+                                          <Dismissible
+                                            label="회차 수정 닫기"
+                                            onClose={() => setEditing(null)}
+                                          >
+                                            <ScheduleEditor
+                                              schedule={schedule}
+                                            />
+                                          </Dismissible>
+                                        </div>
+                                      )}
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </CatalogTable>
+        )}
       </CatalogSection>
     </main>
   );
 }
+
+function matches(value: string, search: string) {
+  return value.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+}
+function formatScheduleDate(value: string) {
+  return value.replace("T", " ").slice(0, 16);
+}
+function Registration({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div>
+      <button
+        type="button"
+        className={buttonClass}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {`+ ${label}`}
+      </button>
+      <div id={id}>
+        {open && (
+          <Dismissible
+            label={`${label} 폼 닫기`}
+            onClose={() => setOpen(false)}
+          >
+            {children}
+          </Dismissible>
+        )}
+      </div>
+    </div>
+  );
+}
+function CloseButton({
+  label,
+  onClose,
+}: {
+  label: string;
+  onClose: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title="닫기"
+      onClick={onClose}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xl text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-indigo-500"
+    >
+      <span aria-hidden="true">×</span>
+    </button>
+  );
+}
+function Dismissible({
+  label,
+  onClose,
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="relative">
+      <div className="absolute top-3 right-3 z-10">
+        <CloseButton label={label} onClose={onClose} />
+      </div>
+      <div className="[&>div]:pt-12 [&>form]:pt-12 [&>p]:pt-12">{children}</div>
+    </div>
+  );
+}
+function CatalogFilters({
+  label,
+  search,
+  onSearch,
+  activeOnly,
+  onActiveOnly,
+  inactiveCount,
+}: {
+  label: string;
+  search: string;
+  onSearch: (value: string) => void;
+  activeOnly: boolean;
+  onActiveOnly: (value: boolean) => void;
+  inactiveCount: number;
+}) {
+  return (
+    <div className="my-4 flex flex-wrap items-end gap-3">
+      <label className="flex-1 text-xs font-semibold text-zinc-600">
+        {label} 검색
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => onSearch(event.target.value)}
+          placeholder="이름으로 검색"
+          className={inputClass}
+        />
+      </label>
+      <label className="flex items-center gap-2 py-2 text-sm text-zinc-600">
+        <input
+          type="checkbox"
+          checked={activeOnly}
+          onChange={(event) => onActiveOnly(event.target.checked)}
+        />
+        {label} 활성만 보기{" "}
+        <span className="text-xs text-zinc-500">
+          (비활성 {inactiveCount}건)
+        </span>
+      </label>
+    </div>
+  );
+}
+function StatusBadge({ active }: { active: boolean }) {
+  return (
+    <span
+      className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${active ? "bg-emerald-50 text-emerald-700" : "bg-zinc-100 text-zinc-500"}`}
+    >
+      {active ? "활성" : "비활성"}
+    </span>
+  );
+}
+function CatalogTable({
+  label,
+  columns,
+  children,
+}: {
+  label: string;
+  columns: string[];
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+      <table aria-label={label} className="w-full text-left text-sm">
+        <thead className="bg-zinc-50 text-xs text-zinc-500">
+          <tr>
+            {columns.map((column) => (
+              <th key={column} scope="col" className="px-3 py-3 font-semibold">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+function ErrorNotice({ error }: { error: unknown }) {
+  return (
+    <p role="alert" className="text-sm text-rose-600">
+      {message(error)}
+    </p>
+  );
+}
+const actionClass =
+  "rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50";
 
 // 좌석은 개별 폼으로 고치지 않는다. 구역별 집계만 보여 주고 배치 편집기로 보낸다.
 function VenueSeatSummary({
@@ -164,12 +590,16 @@ function VenueSeatSummary({
         <p className="mt-3 text-xs text-zinc-400">불러오는 중…</p>
       ) : rows.length === 0 ? (
         <p className="mt-3 text-xs text-zinc-500">
-          등록된 좌석이 없습니다. 배치 편집기에서 템플릿으로 구역을 만들어 보세요.
+          등록된 좌석이 없습니다. 배치 편집기에서 템플릿으로 구역을 만들어
+          보세요.
         </p>
       ) : (
         <ul className="mt-3 flex flex-wrap gap-2 text-xs">
           {rows.map(([section, counts]) => (
-            <li key={section} className="rounded-full bg-zinc-100 px-2.5 py-1 text-zinc-700">
+            <li
+              key={section}
+              className="rounded-full bg-zinc-100 px-2.5 py-1 text-zinc-700"
+            >
               <span className="font-bold">{section}</span> {counts.active}
               {counts.total !== counts.active ? `/${counts.total}` : ""}석
             </li>
@@ -539,36 +969,6 @@ function TextInput({
     </label>
   );
 }
-function Selector({
-  label,
-  value,
-  items,
-  onChange,
-}: {
-  label: string;
-  value: number | null;
-  items: { id: number; name: string; active: boolean }[];
-  onChange: (id: number) => void;
-}) {
-  if (items.length === 0) return <Empty text="등록된 항목이 없습니다." />;
-  return (
-    <label className="mt-6 block text-sm font-bold text-zinc-900">
-      {label}
-      <select
-        value={value ?? ""}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className={inputClass}
-      >
-        {items.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.name}
-            {item.active ? "" : " (비활성)"}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
 function CatalogSection({
   title,
   loading,
@@ -581,7 +981,7 @@ function CatalogSection({
   children: React.ReactNode;
 }) {
   return (
-    <section>
+    <section aria-label={title}>
       <h2 className="text-base font-bold text-zinc-950">{title}</h2>
       {loading ? (
         <p className="mt-3 text-sm text-zinc-500">불러오는 중…</p>
