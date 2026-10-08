@@ -8,7 +8,7 @@ import {
   fromServerSeats,
   moveSeats,
   patchSeats,
-  removeOrDeactivate,
+  removeSeats,
   seatsInRect,
   snapDelta,
   snapPoint,
@@ -58,7 +58,7 @@ describe("draft", () => {
     ).toHaveLength(2);
   });
 
-  it("이동·등급 변경·제거/비활성화는 서버 좌석과 초안 좌석을 구분해 다룬다", () => {
+  it("이동·등급 변경·제거는 서버 좌석과 초안 좌석을 함께 다룬다", () => {
     const seats = [
       ...fromServerSeats(server),
       ...toDraftSeats([
@@ -97,9 +97,8 @@ describe("draft", () => {
     const typed = patchSeats(seats, new Set(["s2"]), { seatType: "VIP" });
     expect(typed.find((s) => s.key === "s2")?.seatType).toBe("VIP");
 
-    const removed = removeOrDeactivate(seats, new Set(["s1", draftKey]));
-    expect(removed).toHaveLength(2);
-    expect(removed.find((s) => s.key === "s1")?.active).toBe(false);
+    const removed = removeSeats(seats, new Set(["s1", draftKey]));
+    expect(removed.map((s) => s.key)).toEqual(["s2"]);
   });
 
   it("중복 위치와 겹치는 좌표를 찾는다", () => {
@@ -122,7 +121,7 @@ describe("draft", () => {
     expect(findOverlaps(seats)).toEqual(new Set(["s2", seats[2].key]));
   });
 
-  it("저장 요청은 초안을 생성으로, 바뀐 서버 좌석만 수정으로 만든다", () => {
+  it("저장 요청은 초안을 생성으로, 바뀐 서버 좌석을 수정으로, 뺀 서버 좌석을 삭제로 만든다", () => {
     let seats = [
       ...fromServerSeats(server),
       ...toDraftSeats([
@@ -137,8 +136,8 @@ describe("draft", () => {
       ]),
     ];
     seats = moveSeats(seats, new Set(["s2"]), { x: 36, y: 0 });
-    seats = removeOrDeactivate(seats, new Set(["s1"]));
-    const { creates, updates } = buildSaveRequests(server, seats);
+    seats = removeSeats(seats, new Set(["s1"]));
+    const { creates, updates, deletes } = buildSaveRequests(server, seats);
     expect(creates).toEqual([
       {
         section: "B",
@@ -151,16 +150,6 @@ describe("draft", () => {
     ]);
     expect(updates).toEqual([
       {
-        seatId: 1,
-        section: "A",
-        rowName: "1",
-        seatNumber: "1",
-        x: 60,
-        y: 80,
-        seatType: "NORMAL",
-        active: false,
-      },
-      {
         seatId: 2,
         section: "A",
         rowName: "1",
@@ -171,9 +160,11 @@ describe("draft", () => {
         active: null,
       },
     ]);
+    expect(deletes).toEqual([1]);
     expect(buildSaveRequests(server, fromServerSeats(server))).toEqual({
       creates: [],
       updates: [],
+      deletes: [],
     });
   });
 
@@ -191,8 +182,8 @@ describe("draft", () => {
         },
       ]),
     ];
-    expect(summarize(removeOrDeactivate(seats, new Set(["s1"])))).toEqual([
-      { section: "A", total: 2, active: 1, vip: 0 },
+    expect(summarize(removeSeats(seats, new Set(["s1"])))).toEqual([
+      { section: "A", total: 1, active: 1, vip: 0 },
       { section: "B", total: 1, active: 1, vip: 1 },
     ]);
   });

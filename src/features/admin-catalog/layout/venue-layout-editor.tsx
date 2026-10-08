@@ -8,7 +8,11 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { createVenueSeatsBatch, updateVenueSeatsBatch } from "../api";
+import {
+  createVenueSeatsBatch,
+  deleteVenueSeatsBatch,
+  updateVenueSeatsBatch,
+} from "../api";
 import { adminCatalogKeys } from "../queries";
 import {
   VENUE_SEAT_TYPES,
@@ -29,7 +33,7 @@ import {
   isDirty,
   moveSeats,
   patchSeats,
-  removeOrDeactivate,
+  removeSeats,
   seatsInRect,
   snapDelta,
   snapPoint,
@@ -89,11 +93,11 @@ export function VenueLayoutEditor({
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<"grid" | "blocks" | "arc">("grid");
 
-  const { creates, updates } = useMemo(
+  const { creates, updates, deletes } = useMemo(
     () => buildSaveRequests(serverSeats, layout),
     [serverSeats, layout],
   );
-  const dirty = creates.length > 0 || updates.length > 0;
+  const dirty = creates.length > 0 || updates.length > 0 || deletes.length > 0;
   const duplicates = useMemo(() => findDuplicatePositions(layout), [layout]);
   const overlaps = useMemo(() => findOverlaps(layout), [layout]);
   const summary = useMemo(() => summarize(layout), [layout]);
@@ -259,9 +263,10 @@ export function VenueLayoutEditor({
     setLayout((current) => patchSeats(current, selected, patch));
   };
 
+  // 선택한 좌석을 배치에서 뺀다. 서버 좌석은 저장 시 삭제되고, 저장 전까지는 되돌리기로 취소할 수 있다.
   const removeSelected = () => {
     if (selected.size === 0) return;
-    setLayout((current) => removeOrDeactivate(current, selected));
+    setLayout((current) => removeSeats(current, selected));
     setSelected(new Set());
   };
 
@@ -302,6 +307,8 @@ export function VenueLayoutEditor({
     }
     setSaving(true);
     try {
+      // 삭제 → 수정 → 생성. 지운 이름을 같은 저장에서 다시 만들 수 있게 삭제를 먼저 보낸다.
+      if (deletes.length > 0) await deleteVenueSeatsBatch(venueId, deletes);
       if (updates.length > 0) await updateVenueSeatsBatch(venueId, updates);
       if (creates.length > 0) await createVenueSeatsBatch(venueId, creates);
       await queryClient.invalidateQueries({
@@ -310,7 +317,7 @@ export function VenueLayoutEditor({
       setSelected(new Set());
       setNotice({
         tone: "success",
-        message: `저장했습니다. 생성 ${creates.length}석 · 수정 ${updates.length}석. 이미 만들어진 회차에는 반영되지 않습니다.`,
+        message: `저장했습니다. 생성 ${creates.length}석 · 수정 ${updates.length}석 · 삭제 ${deletes.length}석. 이미 만들어진 회차에는 반영되지 않습니다.`,
       });
     } catch (error) {
       setNotice({
@@ -492,7 +499,7 @@ export function VenueLayoutEditor({
             <h2 className="text-sm font-bold text-zinc-900">저장</h2>
             <span className="text-xs text-zinc-500">
               {dirty
-                ? `생성 ${creates.length} · 수정 ${updates.length}`
+                ? `생성 ${creates.length} · 수정 ${updates.length} · 삭제 ${deletes.length}`
                 : "변경 없음"}
             </span>
           </div>
@@ -581,7 +588,7 @@ export function VenueLayoutEditor({
                   onClick={removeSelected}
                   className="flex-1 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"
                 >
-                  초안 제거 / 비활성화
+                  선택 좌석 삭제
                 </button>
                 <button
                   type="button"

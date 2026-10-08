@@ -7,6 +7,7 @@ import { VenueLayoutEditor } from "./venue-layout-editor";
 const api = vi.hoisted(() => ({
   createVenueSeatsBatch: vi.fn(),
   updateVenueSeatsBatch: vi.fn(),
+  deleteVenueSeatsBatch: vi.fn(),
 }));
 vi.mock("../api", () => api);
 
@@ -47,6 +48,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   api.createVenueSeatsBatch.mockResolvedValue([]);
   api.updateVenueSeatsBatch.mockResolvedValue([]);
+  api.deleteVenueSeatsBatch.mockResolvedValue(1);
 });
 
 describe("VenueLayoutEditor", () => {
@@ -61,7 +63,7 @@ describe("VenueLayoutEditor", () => {
     fireEvent.change(screen.getByLabelText("선택 좌석 등급"), {
       target: { value: "VIP" },
     });
-    expect(screen.getByText("생성 0 · 수정 1")).toBeInTheDocument();
+    expect(screen.getByText("생성 0 · 수정 1 · 삭제 0")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() =>
@@ -93,7 +95,7 @@ describe("VenueLayoutEditor", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "맨 아래에 추가" }));
 
-    expect(screen.getByText("생성 6 · 수정 0")).toBeInTheDocument();
+    expect(screen.getByText("생성 6 · 수정 0 · 삭제 0")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /· 초안$/ })).toHaveLength(6);
 
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
@@ -130,16 +132,21 @@ describe("VenueLayoutEditor", () => {
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
   });
 
-  it("초안 제거는 초안을 지우고 서버 좌석은 비활성화로 표시한다", () => {
+  it("선택 좌석 삭제는 배치에서 빼고 저장 시 삭제 API를 먼저 호출한다", async () => {
     renderEditor();
     fireEvent.pointerDown(screen.getByRole("button", { name: /A 1열 2번/ }));
     fireEvent.pointerUp(screen.getByRole("application"));
-    fireEvent.click(
-      screen.getByRole("button", { name: "초안 제거 / 비활성화" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "선택 좌석 삭제" }));
     expect(
-      screen.getByRole("button", { name: /A 1열 2번 · NORMAL · 비활성/ }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("생성 0 · 수정 1")).toBeInTheDocument();
+      screen.queryByRole("button", { name: /A 1열 2번/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("생성 0 · 수정 0 · 삭제 1")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(api.deleteVenueSeatsBatch).toHaveBeenCalledWith(9, [2]),
+    );
+    expect(api.updateVenueSeatsBatch).not.toHaveBeenCalled();
+    expect(api.createVenueSeatsBatch).not.toHaveBeenCalled();
   });
 });

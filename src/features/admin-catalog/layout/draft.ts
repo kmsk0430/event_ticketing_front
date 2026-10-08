@@ -117,15 +117,9 @@ export function patchSeats(
   );
 }
 
-// 초안 좌석은 목록에서 제거하고, 서버 좌석은 비활성화 표시만 한다(물리 삭제 없음).
-export function removeOrDeactivate(seats: LayoutSeat[], keys: Set<string>) {
-  return seats
-    .filter((seat) => !(keys.has(seat.key) && seat.id === null))
-    .map((seat) =>
-      keys.has(seat.key) && seat.id !== null
-        ? { ...seat, active: false }
-        : seat,
-    );
+// 선택한 좌석을 배치에서 뺀다. 초안은 그냥 사라지고, 서버 좌석은 저장 시 삭제 요청에 들어간다.
+export function removeSeats(seats: LayoutSeat[], keys: Set<string>) {
+  return seats.filter((seat) => !keys.has(seat.key));
 }
 
 export function findDuplicatePositions(seats: LayoutSeat[]) {
@@ -158,19 +152,25 @@ export function findOverlaps(seats: LayoutSeat[]) {
 }
 
 export function isDirty(original: AdminVenueSeat[], current: LayoutSeat[]) {
-  const { creates, updates } = buildSaveRequests(original, current);
-  return creates.length > 0 || updates.length > 0;
+  const { creates, updates, deletes } = buildSaveRequests(original, current);
+  return creates.length > 0 || updates.length > 0 || deletes.length > 0;
 }
 
 /**
- * 저장 요청으로 변환한다. 초안은 생성, 서버 좌석 중 바뀐 것만 수정에 넣는다.
- * 비활성화는 active=false로 전달한다. 서버가 다시 활성화하는 경로는 없다.
+ * 저장 요청으로 변환한다. 초안은 생성, 서버 좌석 중 바뀐 것은 수정, 배치에서 사라진 서버 좌석은 삭제에 넣는다.
+ * 저장은 삭제 → 수정 → 생성 순서로 보내 지운 이름을 같은 저장에서 다시 만들 수 있게 한다.
  */
 export function buildSaveRequests(
   original: AdminVenueSeat[],
   current: LayoutSeat[],
 ) {
   const byId = new Map(original.map((seat) => [seat.id, seat]));
+  const currentIds = new Set(
+    current.map((seat) => seat.id).filter((id): id is number => id !== null),
+  );
+  const deletes = original
+    .filter((seat) => !currentIds.has(seat.id))
+    .map((seat) => seat.id);
   const creates: GeneratedSeat[] = [];
   const updates: VenueSeatBatchUpdateItem[] = [];
   for (const seat of current) {
@@ -193,8 +193,7 @@ export function buildSaveRequests(
       before.seatNumber !== seat.seatNumber ||
       before.x !== seat.x ||
       before.y !== seat.y ||
-      before.seatType !== seat.seatType ||
-      before.active !== seat.active;
+      before.seatType !== seat.seatType;
     if (!changed) continue;
     updates.push({
       seatId: seat.id,
@@ -204,10 +203,10 @@ export function buildSaveRequests(
       x: seat.x,
       y: seat.y,
       seatType: seat.seatType,
-      active: before.active && !seat.active ? false : null,
+      active: null,
     });
   }
-  return { creates, updates };
+  return { creates, updates, deletes };
 }
 
 export function summarize(seats: LayoutSeat[]) {

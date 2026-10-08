@@ -91,6 +91,12 @@ export const updateVenueSeatsBatch = (
     method: "PATCH",
     body: JSON.stringify({ seats }),
   });
+// 공연장 좌석 물리 삭제. 회차 좌석은 복사본이라 기존 회차·사용자 화면에 영향이 없고, 지운 이름은 다시 만들 수 있다.
+export const deleteVenueSeatsBatch = (venueId: number, seatIds: number[]) =>
+  authedClient<number>(`/admin/venues/${venueId}/seats/batch-delete`, {
+    method: "POST",
+    body: JSON.stringify({ seatIds }),
+  });
 export const deactivateVenueSeat = (venueId: number, seatId: number) =>
   authedClient<AdminVenueSeat>(
     `/admin/venues/${venueId}/seats/${seatId}/deactivate`,
