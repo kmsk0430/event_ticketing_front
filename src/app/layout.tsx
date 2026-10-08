@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/app/providers";
 import { SiteHeader } from "@/shared/ui/site-header";
+import { SiteFooter } from "@/shared/ui/site-footer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,7 +33,8 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col">
         <Providers>
           <SiteHeader />
-          {children}
+          <div className="flex-1 pb-8">{children}</div>
+          <SiteFooter />
         </Providers>
       </body>
     </html>
