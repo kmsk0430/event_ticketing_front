@@ -21,6 +21,8 @@ export type PaymentReadyResponse = {
   orderId: string;
   amount: number;
   status: "READY";
+  // 결제 준비로 다시 채워진 선점 만료 시각. 화면 타이머가 이 값으로 갱신된다.
+  holdExpiredAt: string;
   clientKey: string;
   orderName: string;
   successUrl: string;

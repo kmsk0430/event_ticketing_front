@@ -31,7 +31,10 @@ export function getEvent(eventId: number): Promise<EventResponse> {
 export function getEventSchedules(
   eventId: number,
 ): Promise<EventScheduleResponse[]> {
-  return apiClient<EventScheduleResponse[]>(`/events/${eventId}/schedules`);
+  // 끝난 회차도 받아 "종료"로 보여 준다. 선택·판매 가능 여부는 화면이 시작·종료 시각으로 판단한다.
+  return apiClient<EventScheduleResponse[]>(
+    `/events/${eventId}/schedules?includeEnded=true`,
+  );
 }
 
 export function getEventSchedule(

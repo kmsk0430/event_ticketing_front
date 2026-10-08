@@ -50,3 +50,10 @@ export function cancelReservation(
     { method: "PATCH" },
   );
 }
+
+// 이 회차에서 내가 가진 HOLD 예약. 이벤트 화면의 "내 선점" 패널과 선점 취소 버튼이 쓴다.
+export function getMyHolds(scheduleId: number): Promise<ReservationSummary[]> {
+  return authedClient<ReservationSummary[]>(
+    `/reservations/me/holds?scheduleId=${scheduleId}`,
+  );
+}

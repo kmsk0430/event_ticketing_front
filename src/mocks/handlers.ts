@@ -35,16 +35,16 @@ const TOSS_CLIENT_KEY =
 
 // 개발용 샘플 이벤트 (백엔드 없이도 화면 확인). 실제론 백엔드 GET /events 응답.
 const SAMPLE_EVENTS: EventResponse[] = [
-  { id: 1, venueId: 5, title: "Spring Concert" },
-  { id: 2, venueId: 3, title: "Jazz Night" },
-  { id: 3, venueId: 1, title: "Rock Festival" },
-  { id: 4, venueId: 7, title: "Musical: Aria" },
-  { id: 5, venueId: 2, title: "Classical Gala" },
-  { id: 6, venueId: 4, title: "Indie Live" },
-  { id: 7, venueId: 6, title: "K-Pop Stage" },
-  { id: 8, venueId: 8, title: "Opera: Carmen" },
-  { id: 9, venueId: 9, title: "Hip-hop Cypher" },
-  { id: 10, venueId: 10, title: "Acoustic Evening" },
+  { id: 1, venueId: 5, title: "Spring Concert", nextStartsAt: null },
+  { id: 2, venueId: 3, title: "Jazz Night", nextStartsAt: null },
+  { id: 3, venueId: 1, title: "Rock Festival", nextStartsAt: null },
+  { id: 4, venueId: 7, title: "Musical: Aria", nextStartsAt: null },
+  { id: 5, venueId: 2, title: "Classical Gala", nextStartsAt: null },
+  { id: 6, venueId: 4, title: "Indie Live", nextStartsAt: null },
+  { id: 7, venueId: 6, title: "K-Pop Stage", nextStartsAt: null },
+  { id: 8, venueId: 8, title: "Opera: Carmen", nextStartsAt: null },
+  { id: 9, venueId: 9, title: "Hip-hop Cypher", nextStartsAt: null },
+  { id: 10, venueId: 10, title: "Acoustic Evening", nextStartsAt: null },
 ];
 
 const SAMPLE_SCHEDULES: EventScheduleResponse[] = SAMPLE_EVENTS.flatMap(
@@ -54,17 +54,41 @@ const SAMPLE_SCHEDULES: EventScheduleResponse[] = SAMPLE_EVENTS.flatMap(
     baseDate.setUTCHours(10, 0, 0, 0);
     baseDate.setDate(baseDate.getDate() + 7 + index);
 
-    return [0, 1, 2].map((offset) => {
+    const upcoming = [0, 1, 2].map((offset) => {
       const startsAt = new Date(baseDate);
       startsAt.setHours(10 + offset * 4);
       return {
         id: event.id * 100 + offset + 1,
         eventId: event.id,
         startsAt: startsAt.toISOString(),
+        endsAt: new Date(startsAt.getTime() + 2 * 3_600_000).toISOString(),
       };
     });
+    // 첫 이벤트에는 끝난 회차 하나를 둬 "종료" 표시와 판매 마감 거절을 mock에서도 볼 수 있게 한다.
+    if (index === 0) {
+      const endedStart = new Date(Date.now() - 3 * 24 * 3_600_000);
+      upcoming.unshift({
+        id: event.id * 100 + 4,
+        eventId: event.id,
+        startsAt: endedStart.toISOString(),
+        endsAt: new Date(endedStart.getTime() + 2 * 3_600_000).toISOString(),
+      });
+    }
+    return upcoming;
   },
 );
+
+function scheduleSaleClosed(scheduleId: number) {
+  const schedule = SAMPLE_SCHEDULES.find((item) => item.id === scheduleId);
+  return schedule ? new Date(schedule.startsAt).getTime() <= Date.now() : false;
+}
+
+function withNextStartsAt(event: EventResponse): EventResponse {
+  const upcoming = SAMPLE_SCHEDULES.filter(
+    (schedule) => schedule.eventId === event.id && new Date(schedule.startsAt).getTime() > Date.now(),
+  ).map((schedule) => schedule.startsAt).sort();
+  return { ...event, nextStartsAt: upcoming[0] ?? null };
+}
 
 type MockReservation = {
   id: number;
@@ -372,6 +396,9 @@ export const handlers = [
     if (!SAMPLE_SCHEDULES.some((schedule) => schedule.id === body.scheduleId)) {
       return fail(404, "EVENT_SCHEDULE_NOT_FOUND", "예매할 수 없는 회차입니다.");
     }
+    if (scheduleSaleClosed(body.scheduleId)) {
+      return fail(409, "EVENT_SCHEDULE_CLOSED", "판매가 마감된 회차입니다. 공연 시작 후에는 예매할 수 없습니다.");
+    }
     const seats = ids.map((id) => {
       const scheduleId = Math.floor(id / 1000);
       return SAMPLE_SCHEDULES.some((schedule) => schedule.id === scheduleId)
@@ -426,6 +453,8 @@ export const handlers = [
     const ids = reservation.scheduleSeatIds ?? [reservation.scheduleSeatId];
     const amount = buildSeats(reservation.scheduleId).filter((seat) => ids.includes(seat.id))
       .reduce((sum, seat) => sum + seat.price, 0);
+    // 첫 결제 준비에서만 현재 만료에 5분을 더한다(백엔드와 같은 정책). READY가 이미 있으면 위에서 재사용되어 여기 오지 않는다.
+    reservation.holdExpiredAt = new Date(new Date(reservation.holdExpiredAt).getTime() + 5 * 60_000).toISOString();
 
     const payment: PaymentReadyResponse = {
       paymentId: paymentSequence,
@@ -433,6 +462,7 @@ export const handlers = [
       orderId: `reservation-${body.reservationId}-order`,
       amount,
       status: "READY",
+      holdExpiredAt: reservation.holdExpiredAt,
       clientKey: TOSS_CLIENT_KEY,
       orderName: `Reservation ${body.reservationId}`,
       successUrl: "http://localhost:3001/payments/toss/success",
@@ -516,6 +546,21 @@ export const handlers = [
       .reverse()
       .map(toReservationSummary);
     return ok(paginate(items, page, size));
+  }),
+
+  // 회차별 내 선점(HOLD). 만료된 선점은 제외한다.
+  http.get(`${API_BASE_URL}/reservations/me/holds`, ({ request }) => {
+    const authorization = request.headers.get("Authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      return fail(401, "UNAUTHORIZED", "로그인이 필요합니다. 다시 로그인한 뒤 시도해 주세요.");
+    }
+    deleteExpiredHolds();
+    const scheduleId = Number(new URL(request.url).searchParams.get("scheduleId"));
+    const items = [...reservations.values()]
+      .filter((reservation) => reservation.status === "HOLD" && reservation.scheduleId === scheduleId)
+      .reverse()
+      .map(toReservationSummary);
+    return ok(items);
   }),
 
   // 예약 단건 조회. 결제 승인이 202로 온 뒤 RESERVED 전환을 확인하는 폴링이 사용한다.
@@ -629,7 +674,7 @@ export const handlers = [
       e.title.toLowerCase().includes(title),
     );
     const start = page * size;
-    const content = filtered.slice(start, start + size);
+    const content = filtered.slice(start, start + size).map(withNextStartsAt);
 
     return ok({
       content,
@@ -654,12 +699,15 @@ export const handlers = [
         { status: 404 },
       );
     }
-    return ok(found);
+    return ok(withNextStartsAt(found));
   }),
 
-  http.get(`${API_BASE_URL}/events/:id/schedules`, ({ params }) => {
+  http.get(`${API_BASE_URL}/events/:id/schedules`, ({ params, request }) => {
+    const includeEnded = new URL(request.url).searchParams.get("includeEnded") === "true";
     const schedules = SAMPLE_SCHEDULES.filter(
-      (schedule) => schedule.eventId === Number(params.id),
+      (schedule) =>
+        schedule.eventId === Number(params.id) &&
+        (includeEnded || new Date(schedule.endsAt).getTime() > Date.now()),
     );
     return ok(schedules);
   }),
@@ -686,6 +734,9 @@ export const handlers = [
     const scheduleId = Number(params.id);
     if (!SAMPLE_SCHEDULES.some((schedule) => schedule.id === scheduleId)) {
       return fail(404, "EVENT_SCHEDULE_NOT_FOUND", "예매할 수 없는 회차입니다.");
+    }
+    if (scheduleSaleClosed(scheduleId)) {
+      return fail(409, "EVENT_SCHEDULE_CLOSED", "판매가 마감된 회차입니다. 공연 시작 후에는 예매할 수 없습니다.");
     }
     return ok(buildSeats(scheduleId));
   }),

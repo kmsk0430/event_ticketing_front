@@ -8,6 +8,9 @@ export const queryKeys = {
   seats: (scheduleId: number) => ["schedules", scheduleId, "seats"] as const,
   // 무한 스크롤이므로 page는 pageParam으로 빠지고 base 키만 둔다.
   myReservations: () => ["reservations", "me"] as const,
+  // myReservations 키의 접두어를 공유하므로 선점·취소 뒤 목록 무효화에 함께 갱신된다.
+  myHolds: (scheduleId: number) =>
+    ["reservations", "me", "holds", scheduleId] as const,
   reservation: (reservationId: number) =>
     ["reservations", reservationId] as const,
   myPayments: () => ["payments", "me"] as const,

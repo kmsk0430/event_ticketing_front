@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useEvent, useEventSchedules } from "@/features/events/queries";
+import {
+  getScheduleSaleState,
+  isOnSale,
+  saleStateLabel,
+} from "@/features/events/sale-state";
 import type { EventScheduleResponse } from "@/features/events/types";
 import { SeatMap } from "@/features/seats/components/seat-map";
 import { useSeats } from "@/features/seats/queries";
@@ -19,9 +24,20 @@ export function EventDetailClient({ eventId }: { eventId: number }) {
   const [selectedScheduleId, setSelectedScheduleId] = useState<number | null>(
     null,
   );
+  // 판매 중(시작 전) 회차만 선택할 수 있다. 기본 선택도 판매 중인 첫 회차다.
+  const onSaleSchedules = schedules.filter((schedule) => isOnSale(schedule));
+  // 종료된 회차는 기본으로 접어 두고, 판매 중·공연 중 회차를 앞에 보여 준다(종료 회차가 앞에 길게 늘어서지 않게).
+  const endedSchedules = schedules.filter(
+    (schedule) => getScheduleSaleState(schedule) === "ended",
+  );
+  const liveSchedules = schedules.filter(
+    (schedule) => getScheduleSaleState(schedule) !== "ended",
+  );
+  const [showEnded, setShowEnded] = useState(false);
   const activeScheduleId =
-    schedules.find((schedule) => schedule.id === selectedScheduleId)?.id ??
-    schedules[0]?.id ??
+    onSaleSchedules.find((schedule) => schedule.id === selectedScheduleId)
+      ?.id ??
+    onSaleSchedules[0]?.id ??
     null;
   const seatsQuery = useSeats(activeScheduleId);
   const selectedSchedule = schedules.find(
@@ -77,23 +93,63 @@ export function EventDetailClient({ eventId }: { eventId: number }) {
           ) : schedules.length === 0 ? (
             <EmptyState title="등록된 회차가 없습니다." />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {schedules.map((schedule) => (
-                <ScheduleButton
-                  key={schedule.id}
-                  schedule={schedule}
-                  selected={schedule.id === activeScheduleId}
-                  onClick={() => setSelectedScheduleId(schedule.id)}
-                />
-              ))}
-            </div>
+            <>
+              {onSaleSchedules.length === 0 ? (
+                <p className="mb-3 rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-600">
+                  판매 중인 회차가 없습니다. 모든 회차가 시작됐거나
+                  종료됐습니다.
+                </p>
+              ) : null}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {liveSchedules.map((schedule) => (
+                  <ScheduleButton
+                    key={schedule.id}
+                    schedule={schedule}
+                    selected={schedule.id === activeScheduleId}
+                    onClick={() => setSelectedScheduleId(schedule.id)}
+                  />
+                ))}
+              </div>
+              {endedSchedules.length > 0 ? (
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowEnded((value) => !value)}
+                    aria-expanded={showEnded}
+                    className="text-xs font-semibold text-zinc-500 hover:text-zinc-800"
+                  >
+                    {showEnded
+                      ? "종료된 회차 접기"
+                      : `종료된 회차 ${endedSchedules.length}개 보기`}
+                  </button>
+                  {showEnded ? (
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {endedSchedules.map((schedule) => (
+                        <ScheduleButton
+                          key={schedule.id}
+                          schedule={schedule}
+                          selected={false}
+                          onClick={() => undefined}
+                        />
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
           )}
         </div>
       </section>
 
       <div className="mt-5">
         {selectedSchedule == null ? (
-          <EmptyState title="좌석을 보려면 회차를 선택하세요." />
+          <EmptyState
+            title={
+              schedules.length > 0 && onSaleSchedules.length === 0
+                ? "판매가 마감된 이벤트입니다."
+                : "좌석을 보려면 회차를 선택하세요."
+            }
+          />
         ) : seatsQuery.isPending ? (
           <div className="h-[520px] animate-pulse rounded-xl border border-zinc-200 bg-zinc-100" />
         ) : seatsQuery.isError ? (
@@ -130,19 +186,36 @@ function ScheduleButton({
     minute: "2-digit",
   }).format(new Date(schedule.startsAt));
 
+  const saleState = getScheduleSaleState(schedule);
+  const closed = saleState !== "upcoming";
+  const stateLabel = saleStateLabel(saleState);
+
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={closed}
+      aria-label={stateLabel ? `${date} ${time} · ${stateLabel}` : undefined}
       className={[
         "rounded-lg border p-4 text-left transition",
-        selected
-          ? "border-indigo-600 bg-indigo-50 text-indigo-950"
-          : "border-zinc-200 bg-white text-zinc-800 hover:border-indigo-300",
+        closed
+          ? "cursor-not-allowed border-zinc-200 bg-zinc-50 text-zinc-400"
+          : selected
+            ? "border-indigo-600 bg-indigo-50 text-indigo-950"
+            : "border-zinc-200 bg-white text-zinc-800 hover:border-indigo-300",
       ].join(" ")}
     >
       <span className="block text-sm font-bold">{date}</span>
-      <span className="mt-1 block text-sm text-zinc-500">{time}</span>
+      <span
+        className={`mt-1 block text-sm ${closed ? "text-zinc-400" : "text-zinc-500"}`}
+      >
+        {time}
+      </span>
+      {stateLabel ? (
+        <span className="mt-1 block text-xs font-semibold text-zinc-500">
+          {stateLabel}
+        </span>
+      ) : null}
     </button>
   );
 }

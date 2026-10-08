@@ -9,6 +9,7 @@ import { hasErrorCode } from "@/shared/api/error-message";
 import { queryKeys } from "@/shared/api/query-keys";
 import {
   cancelReservation,
+  getMyHolds,
   getMyReservations,
   getReservation,
   holdReservation,
@@ -126,6 +127,10 @@ export function useCancelReservation() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.seats(reservation.scheduleId),
       });
+      // 결제 준비 화면이 staleTime 안에 캐시된 HOLD로 취소 버튼을 다시 보여 주지 않게 한다.
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.reservation(reservation.id),
+      });
     },
     // 성공(취소됨)이든 실패(이미 만료/취소 불가한 409)든 서버 상태로 다시 맞춘다.
     onSettled: () => {
@@ -133,5 +138,13 @@ export function useCancelReservation() {
         queryKey: queryKeys.myReservations(),
       });
     },
+  });
+}
+
+export function useMyHolds(scheduleId: number, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.myHolds(scheduleId),
+    queryFn: () => getMyHolds(scheduleId),
+    enabled,
   });
 }

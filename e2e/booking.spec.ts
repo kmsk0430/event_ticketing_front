@@ -15,6 +15,7 @@ test("이벤트에서 좌석을 선점하고 HOLD 예약을 취소한다", async
   await expect(reservation).toContainText(eventTitle);
   await expect(reservation).toContainText("선점 중");
   await reservation.getByRole("button", { name: "취소" }).click();
+  await reservation.getByRole("button", { name: "선점 취소 확정" }).click();
   await expect(reservation).toContainText("취소됨");
 });
 
