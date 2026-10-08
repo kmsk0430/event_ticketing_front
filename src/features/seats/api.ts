@@ -6,6 +6,12 @@ export function getSeats(scheduleId: number): Promise<SeatResponse[]> {
   return apiClient<SeatResponse[]>(`/event-schedules/${scheduleId}/seats`);
 }
 
+export function getAdminSeats(scheduleId: number): Promise<SeatResponse[]> {
+  return authedClient<SeatResponse[]>(
+    `/admin/event-schedules/${scheduleId}/seats`,
+  );
+}
+
 export function updateSectionPrice(
   scheduleId: number,
   section: string,

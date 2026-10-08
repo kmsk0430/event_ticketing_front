@@ -36,6 +36,9 @@ describe("seat price mutations", () => {
       mutation.onSuccess();
       expect(useMutation).toHaveBeenCalled();
       expect(invalidateQueries).toHaveBeenCalledWith({
+        queryKey: ["admin", "schedule-seats", 10],
+      });
+      expect(invalidateQueries).toHaveBeenCalledWith({
         queryKey: queryKeys.seats(10),
       });
     },

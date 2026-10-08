@@ -1,11 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/stores/auth-store";
-import { updateSeatPrice, updateSectionPrice } from "./api";
+import { getAdminSeats, updateSeatPrice, updateSectionPrice } from "./api";
 
 describe("seat price admin api", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     useAuthStore.setState({ accessToken: "admin-token" });
+  });
+
+  it("loads schedule seats through the authenticated admin endpoint", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(JSON.stringify({ data: [] }), { status: 200 }),
+      );
+    expect(await getAdminSeats(13)).toEqual([]);
+    expect(
+      new Headers(fetchMock.mock.calls[0][1]?.headers).get("Authorization"),
+    ).toBe("Bearer admin-token");
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/admin/event-schedules/13/seats"),
+      expect.objectContaining({ headers: expect.any(Headers) }),
+    );
   });
 
   it("updates an encoded section through the admin endpoint", async () => {

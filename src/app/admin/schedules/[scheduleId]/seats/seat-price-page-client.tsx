@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AdminSeatPriceEditor } from "@/features/seats/components/admin-seat-price-editor";
-import { useSeats } from "@/features/seats/queries";
+import { useAdminSeats } from "@/features/seats/queries";
 import { getAdminErrorMessage } from "@/shared/api/error-message";
 
 export function AdminSeatPricePageClient({
@@ -10,7 +10,9 @@ export function AdminSeatPricePageClient({
 }: {
   scheduleId: number;
 }) {
-  const seatsQuery = useSeats(Number.isFinite(scheduleId) ? scheduleId : null);
+  const seatsQuery = useAdminSeats(
+    Number.isFinite(scheduleId) ? scheduleId : null,
+  );
 
   return (
     <main>
@@ -35,7 +37,12 @@ export function AdminSeatPricePageClient({
         ) : seatsQuery.isError ? (
           <StateMessage
             message={getAdminErrorMessage(seatsQuery.error, {
-              fallback: "좌석을 불러오지 못했습니다.",
+              byCode: {
+                EVENT_SCHEDULE_NOT_FOUND: "관리할 회차를 찾을 수 없습니다.",
+                EVENT_SCHEDULE_CLOSED:
+                  "회차가 마감되어 좌석 정보를 조회하지 못했습니다.",
+              },
+              fallback: "관리할 좌석 정보를 불러오지 못했습니다.",
             })}
             error
           />

@@ -730,6 +730,17 @@ export const handlers = [
     return ok(found);
   }),
 
+  http.get(`${API_BASE_URL}/admin/event-schedules/:id/seats`, ({ params, request }) => {
+    if (!request.headers.get("Authorization")?.startsWith("Bearer ")) {
+      return fail(401, "UNAUTHORIZED", "로그인이 필요합니다.");
+    }
+    const scheduleId = Number(params.id);
+    if (!SAMPLE_SCHEDULES.some((schedule) => schedule.id === scheduleId)) {
+      return fail(404, "EVENT_SCHEDULE_NOT_FOUND", "관리할 회차를 찾을 수 없습니다.");
+    }
+    return ok(buildSeats(scheduleId));
+  }),
+
   http.get(`${API_BASE_URL}/event-schedules/:id/seats`, ({ params }) => {
     const scheduleId = Number(params.id);
     if (!SAMPLE_SCHEDULES.some((schedule) => schedule.id === scheduleId)) {
